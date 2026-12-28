@@ -143,18 +143,63 @@
       transform: scale(0.92);
     }
 
-    /* Left thumb: 2 HUGE side-scroller movement pads (no tiny 4-way grid) */
-    .move-pad {
+    /* Left thumb: continuous horizontal thumb joystick (zero dead-gap, never drops on thumb drift) */
+    .move-stick {
+      position: relative;
+      width: clamp(154px, 44vw, 192px);
+      height: clamp(78px, 21vw, 92px);
+      border-radius: 999px;
+      border: 2px solid rgba(219, 184, 118, 0.45);
+      background: linear-gradient(180deg, rgba(28, 23, 19, 0.88), rgba(14, 11, 10, 0.95));
+      box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.7), 0 6px 16px rgba(0, 0, 0, 0.45);
       display: flex;
       align-items: center;
-      gap: 12px;
+      justify-content: space-between;
+      padding: 0 20px;
       pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
     }
-    .move-btn {
-      width: clamp(72px, 20vw, 88px);
-      height: clamp(72px, 19vw, 84px);
-      border-radius: 22px;
-      font-size: 30px;
+    .move-stick::before {
+      content: "";
+      position: absolute;
+      inset: -14px;
+      border-radius: 999px;
+    }
+    .stick-arrow {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      color: rgba(245, 231, 203, 0.34);
+      pointer-events: none;
+      transition: color 0.08s ease, transform 0.08s ease;
+    }
+    .move-stick.dir-left .stick-arrow.left,
+    .move-stick.dir-right .stick-arrow.right {
+      color: #ffe3a3;
+      transform: scale(1.18);
+    }
+    .move-stick.active {
+      border-color: rgba(247, 211, 138, 0.82);
+    }
+    .stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: clamp(54px, 15vw, 64px);
+      height: clamp(54px, 15vw, 64px);
+      margin-left: calc(clamp(54px, 15vw, 64px) / -2);
+      margin-top: calc(clamp(54px, 15vw, 64px) / -2);
+      border-radius: 50%;
+      border: 2px solid rgba(242, 206, 132, 0.75);
+      background: radial-gradient(circle at 35% 30%, #4b3d2d, #1c1612 75%);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 236, 194, 0.25);
+      pointer-events: none;
+      transition: transform 0.05s linear, border-color 0.08s ease;
+    }
+    .move-stick.active .stick-knob {
+      border-color: #fff0c2;
+      background: radial-gradient(circle at 35% 30%, #735733, #2b1e14 78%);
     }
 
     /* Right thumb: ergonomic action arc (huge Sword + Jump, secondary Roll + Bow, contextual Fire) */
@@ -260,13 +305,13 @@
         justify-content: space-between;
         gap: 12px;
       }
-      .touch-ui .tbtn { opacity: 0.74; }
-      .touch-ui .tbtn.active { opacity: 1; }
+      .touch-ui .tbtn, .touch-ui .move-stick { opacity: 0.76; }
+      .touch-ui .tbtn.active, .touch-ui .move-stick.active { opacity: 1; }
     }
 
     /* Landscape short phones (e.g. 375-430px tall) keep buttons big & thumb-friendly */
     @media (max-height: 460px) and (pointer: coarse), (max-height: 460px) and (hover: none), (max-height: 460px) and (max-width: 920px) {
-      .move-btn { width: 70px; height: 68px; font-size: 28px; }
+      .move-stick { width: 162px; height: 74px; }
       .btn-sword { width: 76px; height: 76px; }
       .btn-jump { width: 70px; height: 70px; }
       .btn-bow, .btn-roll { width: 56px; height: 56px; }
@@ -315,7 +360,7 @@
         background: linear-gradient(180deg, #15110e 0%, #0d0b0a 100%);
         border-top: 1px solid rgba(219, 184, 118, 0.22);
       }
-      .touch-ui .tbtn { opacity: 1; }
+      .touch-ui .tbtn, .touch-ui .move-stick { opacity: 1; }
       .fs-pill { display: inline-flex; }
       .deck-row {
         width: 100%;
@@ -362,9 +407,10 @@
     <button type="button" class="fs-pill" data-fs>⛶ JUGAR EN HORIZONTAL</button>
 
     <div class="deck-row">
-      <div class="move-pad" data-dpad>
-        <button type="button" class="tbtn move-btn" data-key="ArrowLeft" data-dir aria-label="Izquierda">◀</button>
-        <button type="button" class="tbtn move-btn" data-key="ArrowRight" data-dir aria-label="Derecha">▶</button>
+      <div class="move-stick" data-stick aria-label="Control de movimiento">
+        <span class="stick-arrow left">◀</span>
+        <div class="stick-knob" data-knob></div>
+        <span class="stick-arrow right">▶</span>
       </div>
 
       <div class="action-pad">

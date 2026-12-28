@@ -2,31 +2,32 @@
 
 ![Portada de Bastión de Ceniza](cover_bastion.jpg)
 
-Juego de acción y plataformas 2D de fantasía oscura medieval hecho en HTML5 Canvas y JavaScript puro (sin dependencias). Combate de combos con espada, arco medieval, choque de aceros (*parry*), 3 corazones fijos sin recarga y 2 jefes con transformación Berserker.
+Juego de acción y plataformas 2D de fantasía oscura medieval en HTML5 Canvas y JavaScript puro (sin dependencias). Combos de espada, arco medieval, choque de aceros (*parry*), 3 corazones fijos sin curación y jefes implacables con transformación Berserker.
 
-## Jugar
-Abre `index.html` en cualquier navegador moderno (Chrome, Firefox, Edge o Safari), o activa **GitHub Pages** en este repositorio para jugarlo online.
+## Jugar online
+- **itch.io:** https://degumeji.itch.io/bastion-de-ceniza
+- **GitHub Pages:** https://degumeji.github.io/bastion-de-ceniza/
+
+Compatible con **PC (teclado/ratón)**, **mando Xbox / PlayStation** y **teléfono (joystick táctil + botones de combate)**.
 
 ## Controles
 
-| Acción | Teclado / Ratón | Mando (Xbox / PlayStation) |
-| --- | --- | --- |
-| Moverse / Apuntar espada | `←` `→` `↑` `↓` | Stick izquierdo / Cruceta |
-| Saltar | `Espacio` | `A` / `Cruz` |
-| Espada (combo de 3 golpes) | `A` / Clic izquierdo | `X` / `Cuadrado` |
-| Arco (disparar flecha) | `S` / Clic derecho | `Y` / `Triángulo` |
-| Rodar (esquive / rayo) | `D` | `B` / `Círculo` / `RB` |
-| Poder de Fuego | `E` | `LB` / `RT` |
-| Silenciar audio | `M` | — |
-| Reiniciar | `R` | `Start` / `A` (en fin de partida) |
+| Acción | Teclado / Ratón | Mando (Xbox / PS) | Teléfono |
+| --- | --- | --- | --- |
+| Moverse / Apuntar | `←` `→` `↑` `↓` | Stick izq. / Cruceta | Joystick deslizable izquierdo |
+| Saltar | `Espacio` | `A` / `Cruz` | Botón **SALTAR** |
+| Espada (combo x3) | `A` / Clic izq. | `X` / `Cuadrado` | Botón **ESPADA** |
+| Arco (flechas) | `S` / Clic der. | `Y` / `Triángulo` | Botón **ARCO** |
+| Rodar (esquive / rayo) | `D` | `B` / `Círculo` / `RB` | Botón **RODAR** |
+| Poder de Fuego | `E` | `LB` / `RT` | Botón **FUEGO** (al desbloquear) |
+| Silenciar / Reiniciar | `M` / `R` | `Start` / `A` (fin) | Botones superiores |
 
 ## Salas y jefes
-1. **Antesala del Castillo:** toma la Espada Sagrada para forjar tu armadura y sobrevive a la guardia esquelética sobre el foso de lava.
-2. **Salón de Ceniza:** derrota al *Caballero de las Cenizas* (2 fases + transformación Berserker) para obtener el **Poder de Fuego** y **Armadura Nivel 2**.
-3. **Almenas de la Tormenta:** asciende las escaleras y enfrenta al *Señor del Rayo* (2 fases + transformación Berserker) para obtener el **Poder del Rayo** y **Armadura Nivel 3**.
+1. **Antesala del Castillo:** toma la Espada Sagrada para forjar tu armadura y sobrevive a las oleadas de guardias sobre el foso de lava.
+2. **Salón de Ceniza:** derrota al *Caballero de las Cenizas* (2 fases con transformación Berserker) para ganar el **Poder de Fuego** y **Armadura Nivel 2**.
+3. **Almenas de la Tormenta:** sube las escaleras y enfrenta al *Señor del Rayo* (**revive 3 veces**; en su última fase entra en Colapso Final: pega doble y más rápido, pero cae más rápido) para ganar el **Poder del Rayo** y **Armadura Nivel 3**.
 
 ## Pruebas
-Requiere Node.js:
 ```bash
 node test.js
 ```

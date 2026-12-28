@@ -5176,12 +5176,63 @@
       });
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-      // Multi-touch controls for mobile browsers (with thumb slide across movement pad)
+      // Multi-touch controls for mobile browsers (continuous horizontal thumb joystick + action buttons)
       const touchPointers = new Map();
       const touchBtns = Array.from(document.querySelectorAll('[data-key]'));
       const fireBtnEl = document.querySelector('[data-fire-btn]');
       const rollBtnEl = document.querySelector('[data-roll-btn]');
       const muteBtnEl = document.querySelector('[data-mute-btn]');
+      const stickEl = document.querySelector('[data-stick]');
+      const knobEl = document.querySelector('[data-knob]');
+      let stickPointerId = null;
+      let stickCenterX = 0;
+      let stickDir = null;
+
+      function setStickDir(nextDir, dx) {
+        if (stickDir && stickDir !== nextDir) {
+          keys.delete(stickDir);
+          justReleased.add(stickDir);
+        }
+        if (nextDir && nextDir !== stickDir) {
+          if (!keys.has(nextDir)) justPressed.add(nextDir);
+          keys.add(nextDir);
+        }
+        stickDir = nextDir;
+        if (stickEl) {
+          stickEl.classList.toggle('active', stickPointerId !== null);
+          stickEl.classList.toggle('dir-left', nextDir === 'ArrowLeft');
+          stickEl.classList.toggle('dir-right', nextDir === 'ArrowRight');
+        }
+        if (knobEl) {
+          const maxShift = stickEl ? Math.max(24, stickEl.clientWidth * 0.28) : 36;
+          const shift = stickPointerId !== null ? clamp(dx, -maxShift, maxShift) : 0;
+          knobEl.style.transform = `translateX(${shift}px)`;
+        }
+      }
+
+      if (stickEl) {
+        stickEl.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          audio.unlock();
+          if (state.status === 'title') {
+            startGame();
+            return;
+          }
+          if (state.status === 'defeat' || state.status === 'victory') {
+            clearTouch();
+            state = createState(0);
+            state.status = 'title';
+            audio.setMusic('menu', true);
+            return;
+          }
+          const rect = stickEl.getBoundingClientRect();
+          stickPointerId = e.pointerId;
+          stickCenterX = rect.left + rect.width / 2;
+          const dx = e.clientX - stickCenterX;
+          const dir = dx < -8 ? 'ArrowLeft' : dx > 8 ? 'ArrowRight' : null;
+          setStickDir(dir, dx);
+        });
+      }
 
       function syncMobileHudState() {
         const p = state.player;
@@ -5234,6 +5285,10 @@
       }
 
       function clearTouch() {
+        if (stickPointerId !== null || stickDir) {
+          stickPointerId = null;
+          setStickDir(null, 0);
+        }
         if (!touchPointers.size) return;
         const prev = new Set(Array.from(touchPointers.values(), (x) => x.code));
         touchPointers.clear();
@@ -5275,6 +5330,12 @@
       }
 
       window.addEventListener('pointermove', (e) => {
+        if (e.pointerId === stickPointerId) {
+          const dx = e.clientX - stickCenterX;
+          const dir = dx < -10 ? 'ArrowLeft' : dx > 10 ? 'ArrowRight' : null;
+          setStickDir(dir, dx);
+          return;
+        }
         const cur = touchPointers.get(e.pointerId);
         if (!cur || !cur.isDir) return;
         const el = document.elementFromPoint(e.clientX, e.clientY);
@@ -5287,6 +5348,11 @@
       });
 
       const releasePointer = (e) => {
+        if (e.pointerId === stickPointerId) {
+          stickPointerId = null;
+          setStickDir(null, 0);
+          return;
+        }
         if (!touchPointers.has(e.pointerId)) return;
         const prev = new Set(Array.from(touchPointers.values(), (x) => x.code));
         touchPointers.delete(e.pointerId);
