@@ -534,8 +534,8 @@
         vx: 0, vy: 0,
         facing: -1,
         grounded: true,
-        hp: isStorm ? 24 : 22,
-        maxHp: isStorm ? 24 : 22,
+        hp: isStorm ? 20 : 22,
+        maxHp: isStorm ? 20 : 22,
         damageStage: 0,
         state: 'idle',
         attackType: 'combo',
@@ -770,12 +770,13 @@
     }
 
     if (s.hp <= 0) {
-      if (s.phase === 1) {
-        // FAKE-OUT VICTORY for BOTH Boss 1 (Ash) and Boss 2 (Storm): sheds ALL armor & feigns death!
+      const maxPhase = s.kind === 'storm' ? 4 : 2;
+      if (s.phase < maxPhase) {
+        // FAKE-OUT VICTORY: Boss 1 revives once (Phase 2); Storm Boss revives 3 times (Phases 2, 3, 4)!
         const isStorm = s.kind === 'storm';
         s.damageStage = 2;
         s.state = 'fakeout';
-        s.timer = 2.65;
+        s.timer = s.phase === 1 ? 2.65 : 1.95;
         s.eyesLit = false;
         s.vx = 0;
         s.vy = 0;
@@ -789,23 +790,25 @@
         }
         spawnParticles(state, bx, by, 38, isStorm ? '#5ce8ff' : '#a6111b', 280);
         spawnParticles(state, bx, by, 24, isStorm ? '#ffffff' : '#ff6b2b', 240);
-        spawnArmorDebris(state, bx, by, isStorm ? [
-          { ox: 0, oy: -28, w: 20, h: 20, vx: -110, vy: -420, color: '#1b283d', trim: '#7ef7ff', shape: 'crown' },
-          { ox: 0, oy: -4, w: 26, h: 24, vx: 70, vy: -310, color: '#131d2e', trim: '#6ad8ff', shape: 'plate' },
-          { ox: -16, oy: -12, w: 16, h: 14, vx: -280, vy: -340, color: '#243550', trim: '#8ef9ff', shape: 'plate' },
-          { ox: 16, oy: -12, w: 16, h: 14, vx: 290, vy: -350, color: '#243550', trim: '#8ef9ff', shape: 'plate' },
-          { ox: -10, oy: 18, w: 12, h: 18, vx: -210, vy: -220, color: '#192438', trim: '#6ad8ff', shape: 'plate' },
-          { ox: 10, oy: 18, w: 12, h: 18, vx: 220, vy: -230, color: '#192438', trim: '#6ad8ff', shape: 'plate' },
-          { ox: 14, oy: -8, w: 48, h: 7, vx: 190, vy: -430, color: '#9eefff', trim: '#ffffff', shape: 'sword' },
-        ] : [
-          { ox: 0, oy: -28, w: 20, h: 18, vx: -110, vy: -420, color: '#201a19', trim: '#ff7a22', shape: 'crown', fire: true },
-          { ox: 0, oy: -4, w: 26, h: 24, vx: 70, vy: -310, color: '#1a1514', trim: '#b56c3a', shape: 'plate', fire: true },
-          { ox: -16, oy: -12, w: 16, h: 14, vx: -280, vy: -340, color: '#2e2422', trim: '#ff8a2b', shape: 'plate', fire: true },
-          { ox: 16, oy: -12, w: 16, h: 14, vx: 290, vy: -350, color: '#2e2422', trim: '#ff8a2b', shape: 'plate', fire: true },
-          { ox: -10, oy: 18, w: 12, h: 18, vx: -210, vy: -220, color: '#241e1d', trim: '#b56c3a', shape: 'plate', fire: false },
-          { ox: 10, oy: 18, w: 12, h: 18, vx: 220, vy: -230, color: '#241e1d', trim: '#b56c3a', shape: 'plate', fire: false },
-          { ox: 14, oy: -8, w: 46, h: 8, vx: 190, vy: -430, color: '#3b3330', trim: '#ff9830', shape: 'sword', fire: true },
-        ], true);
+        if (s.phase === 1) {
+          spawnArmorDebris(state, bx, by, isStorm ? [
+            { ox: 0, oy: -28, w: 20, h: 20, vx: -110, vy: -420, color: '#1b283d', trim: '#7ef7ff', shape: 'crown' },
+            { ox: 0, oy: -4, w: 26, h: 24, vx: 70, vy: -310, color: '#131d2e', trim: '#6ad8ff', shape: 'plate' },
+            { ox: -16, oy: -12, w: 16, h: 14, vx: -280, vy: -340, color: '#243550', trim: '#8ef9ff', shape: 'plate' },
+            { ox: 16, oy: -12, w: 16, h: 14, vx: 290, vy: -350, color: '#243550', trim: '#8ef9ff', shape: 'plate' },
+            { ox: -10, oy: 18, w: 12, h: 18, vx: -210, vy: -220, color: '#192438', trim: '#6ad8ff', shape: 'plate' },
+            { ox: 10, oy: 18, w: 12, h: 18, vx: 220, vy: -230, color: '#192438', trim: '#6ad8ff', shape: 'plate' },
+            { ox: 14, oy: -8, w: 48, h: 7, vx: 190, vy: -430, color: '#9eefff', trim: '#ffffff', shape: 'sword' },
+          ] : [
+            { ox: 0, oy: -28, w: 20, h: 18, vx: -110, vy: -420, color: '#201a19', trim: '#ff7a22', shape: 'crown', fire: true },
+            { ox: 0, oy: -4, w: 26, h: 24, vx: 70, vy: -310, color: '#1a1514', trim: '#b56c3a', shape: 'plate', fire: true },
+            { ox: -16, oy: -12, w: 16, h: 14, vx: -280, vy: -340, color: '#2e2422', trim: '#ff8a2b', shape: 'plate', fire: true },
+            { ox: 16, oy: -12, w: 16, h: 14, vx: 290, vy: -350, color: '#2e2422', trim: '#ff8a2b', shape: 'plate', fire: true },
+            { ox: -10, oy: 18, w: 12, h: 18, vx: -210, vy: -220, color: '#241e1d', trim: '#b56c3a', shape: 'plate', fire: false },
+            { ox: 10, oy: 18, w: 12, h: 18, vx: 220, vy: -230, color: '#241e1d', trim: '#b56c3a', shape: 'plate', fire: false },
+            { ox: 14, oy: -8, w: 46, h: 8, vx: 190, vy: -430, color: '#3b3330', trim: '#ff9830', shape: 'sword', fire: true },
+          ], true);
+        }
         return true;
       }
 
@@ -1495,7 +1498,7 @@
       } else if (st.active) {
         if (!st.hitPlayer && p.rollTimer <= 0 && aabb({ x: st.x, y: 0, w: st.w, h: 392 }, p)) {
           st.hitPlayer = true;
-          damagePlayer(state, 1, p.x + p.w / 2 < st.x + st.w / 2 ? -1 : 1, audio, false);
+          damagePlayer(state, st.dmg || 1, p.x + p.w / 2 < st.x + st.w / 2 ? -1 : 1, audio, false);
         }
         if (st.timer <= 0) state.strikes.splice(i, 1);
       }
@@ -1507,16 +1510,17 @@
       const isStorm = s.kind === 'storm';
 
       if (isStorm) {
-        if (Math.random() < 0.35) {
+        const sparkChance = s.phase >= 4 ? 0.85 : s.phase >= 3 ? 0.55 : 0.35;
+        if (Math.random() < sparkChance) {
           state.particles.push({
             x: s.x + 8 + Math.random() * (s.w - 16),
             y: s.y + 12 + Math.random() * (s.h - 20),
-            vx: (Math.random() - 0.5) * 45,
-            vy: -40 - Math.random() * 40,
+            vx: (Math.random() - 0.5) * (s.phase >= 4 ? 95 : 45),
+            vy: (s.phase >= 4 ? -80 : -40) - Math.random() * 45,
             life: 0.25 + Math.random() * 0.2,
             maxLife: 0.45,
-            size: 2 + Math.random() * 2,
-            color: Math.random() < 0.6 ? '#7ef7ff' : '#ffffff',
+            size: (s.phase >= 4 ? 2.8 : 2) + Math.random() * 2,
+            color: s.phase >= 4 ? (Math.random() < 0.5 ? '#ffffff' : '#a8fbff') : (Math.random() < 0.6 ? '#7ef7ff' : '#ffffff'),
           });
         }
       } else {
@@ -1564,21 +1568,28 @@
       const bossOnLeft = s.x + s.w / 2 < 460;
       const playerOnLeft = p.x + p.w / 2 < 460;
       const sameSide = !room.lava || bossOnLeft === playerOnLeft;
-      const p2 = s.phase === 2;
+      const p2 = s.phase >= 2;
+      const p3 = isStorm && s.phase >= 3;
+      const p4 = isStorm && s.phase >= 4;
+      const stormDmg = p4 ? 2 : 1;
 
       s.timer -= dt;
-      // SHARED Fake-Out -> Eyes Ignite ("¡ALÉJATE!") -> BERSERKER AOE BLAST & Phase 2 Awakening (BOTH Bosses!)
+      // SHARED Fake-Out -> Eyes Ignite ("¡ALÉJATE!") -> BERSERKER AOE BLAST & Revival (Ash: 1 revive; Storm: 3 revives!)
       if (s.state === 'fakeout') {
         s.vx = 0;
-        if (!s.eyesLit && s.timer <= 1.1) {
+        const eyeTrigger = s.phase === 1 ? 1.1 : 0.9;
+        if (!s.eyesLit && s.timer <= eyeTrigger) {
           s.eyesLit = true;
-          state.shake = 4;
+          state.shake = s.phase >= 3 ? 6 : 4;
           if (audio) audio.dread();
           spawnParticles(state, s.x + s.w / 2, s.y + s.h - 26, 16, isStorm ? '#7ef7ff' : '#ff3814', 150);
-          showNotice(state, '¡ALÉJATE! ¡DESPIERTA SU FASE BERSERKER!', isStorm ? '#8ef7ff' : '#ff4d4d');
+          const warnMsg = isStorm
+            ? (s.phase === 3 ? '¡ALÉJATE! ¡ÚLTIMA REVIVIDA: SOBRECARGA MORTAL!' : s.phase === 2 ? '¡ALÉJATE! ¡REVIVE CON MÁS FURIA!' : '¡ALÉJATE! ¡DESPIERTA SU FASE BERSERKER!')
+            : '¡ALÉJATE! ¡DESPIERTA SU FASE BERSERKER!';
+          showNotice(state, warnMsg, isStorm ? '#8ef7ff' : '#ff4d4d');
         }
         if (s.eyesLit) {
-          state.shake = Math.max(state.shake, 1.8);
+          state.shake = Math.max(state.shake, s.phase >= 3 ? 3 : 1.8);
           if (Math.random() < 0.7) {
             spawnParticles(state, s.x + s.w / 2, s.y + s.h - 24, 1, isStorm ? '#6bf4ff' : (Math.random() < 0.5 ? '#ff3b14' : '#9e131b'), 130, 1.4, -Math.PI / 2);
           }
@@ -1586,11 +1597,13 @@
         if (s.timer <= 0) {
           const bx = s.x + s.w / 2;
           const prevBottom = s.y + s.h;
-          s.phase = 2;
+          s.phase += 1;
           s.berserk = true;
           s.state = 'transform';
-          s.timer = 1.2;
-          s.maxHp = isStorm ? 28 : 26;
+          s.timer = s.phase >= 3 ? 0.95 : 1.2;
+          const isFinalStorm = isStorm && s.phase === 4;
+          // Final Storm revival (3rd revive = Phase 4): glass cannon (12 HP, hits twice as hard & ultra-fast!)
+          s.maxHp = isStorm ? (s.phase === 2 ? 22 : s.phase === 3 ? 20 : 12) : 26;
           s.hp = 1;
           s.w = isStorm ? 76 : 74;
           s.h = 114;
@@ -1598,20 +1611,20 @@
             ? clamp(bx - s.w / 2, 186, 816)
             : clamp(bx - s.w / 2, bx < 460 ? CFG.leftLedgeMinX : CFG.rightLedgeMinX, bx < 460 ? 284 : 816);
           s.y = Math.min(276, prevBottom - s.h);
-          state.shake = 14;
-          if (isStorm) state.flashSky = 0.7;
+          state.shake = isFinalStorm ? 18 : 14;
+          if (isStorm) state.flashSky = isFinalStorm ? 0.95 : 0.7;
 
           // DANGEROUS BERSERKER TRANSFORMATION SHOCKWAVE: hurts player if standing too close (< 165 px)!
           const bCx = s.x + s.w / 2;
           const bCy = s.y + s.h * 0.55;
           state.shockwaves.push({
-            x: bCx, y: bCy, r: 18, spd: 520, life: 0.34, maxLife: 0.34,
-            color: isStorm ? '#7ef7ff' : '#ff4818',
+            x: bCx, y: bCy, r: 18, spd: isFinalStorm ? 640 : 520, life: 0.34, maxLife: 0.34,
+            color: isFinalStorm ? '#ffffff' : (isStorm ? '#7ef7ff' : '#ff4818'),
           });
           const pDist = Math.hypot((p.x + p.w / 2) - bCx, (p.y + p.h / 2) - bCy);
           if (pDist < CFG.transformBlastRadius) {
             const kDir = p.x + p.w / 2 < bCx ? -1 : 1;
-            damagePlayer(state, 1, kDir, audio, false);
+            damagePlayer(state, isFinalStorm ? 2 : 1, kDir, audio, false);
           }
 
           if (audio) {
@@ -1621,17 +1634,17 @@
           }
           spawnParticles(state, bCx, bCy, 52, isStorm ? '#6bf4ff' : '#ff4818', 360);
           spawnParticles(state, bCx, bCy, 30, isStorm ? '#ffffff' : '#9e111b', 280);
-          showNotice(
-            state,
-            isStorm ? '¡MODO BERSERKER: TEMPESTAD DESATADA!' : '¡MODO BERSERKER: ABOMINACIÓN DE LAS CENIZAS!',
-            isStorm ? '#9beeff' : '#ff3b3b'
-          );
+          const wakeMsg = isStorm
+            ? (s.phase === 4 ? '¡REVIVIDA 3/3: COLAPSO FINAL! (DAÑO x2 · FRÁGIL)' : s.phase === 3 ? '¡REVIVIDA 2/3: TORMENTA IMPLACABLE!' : '¡REVIVIDA 1/3: TEMPESTAD DESATADA!')
+            : '¡MODO BERSERKER: ABOMINACIÓN DE LAS CENIZAS!';
+          showNotice(state, wakeMsg, isFinalStorm ? '#ffffff' : (isStorm ? '#9beeff' : '#ff3b3b'));
         }
         s.vy = Math.min(CFG.maxFall, s.vy + CFG.gravity * dt);
         moveAndCollide(s, dt, room);
       } else if (s.state === 'transform') {
         s.vx = 0;
-        const tProg = clamp(1 - s.timer / 1.2, 0, 1);
+        const tDur = s.phase >= 3 ? 0.95 : 1.2;
+        const tProg = clamp(1 - s.timer / tDur, 0, 1);
         s.hp = Math.max(1, Math.round(tProg * s.maxHp));
         state.shake = Math.max(state.shake, 3.2);
         if (Math.random() < 0.85) {
@@ -1640,7 +1653,7 @@
         if (s.timer <= 0) {
           s.hp = s.maxHp;
           s.state = 'idle';
-          s.timer = 0.16; // Merciless immediate pressure after Berserker awakening!
+          s.timer = p4 ? 0.08 : 0.16; // Merciless immediate pressure after Berserker awakening!
           state.shake = 9;
           if (audio) audio.slashHeavy();
           spawnParticles(state, s.x + s.w / 2, s.y + s.h * 0.4, 32, isStorm ? '#8ef7ff' : '#ff6a1a', 300);
@@ -1648,78 +1661,85 @@
         s.vy = Math.min(CFG.maxFall, s.vy + CFG.gravity * dt);
         moveAndCollide(s, dt, room);
       } else if (isStorm) {
-        // ---- ROOM 2 STORM LORD BOSS AI (Phase 1 -> Relentless Berserker Tempest!) ----
+        // ---- ROOM 2 STORM LORD BOSS AI (Phase 1 -> 3 Revivals -> Glass-Cannon Overload Phase 4!) ----
         if (s.state === 'idle') {
           s.facing = dx < 0 ? -1 : 1;
-          if (dist > 82) s.vx = s.facing * (p2 ? 265 : 165);
+          if (dist > 82) s.vx = s.facing * (p4 ? 340 : p3 ? 295 : p2 ? 265 : 165);
           else s.vx *= 0.85;
           if (s.timer <= 0) {
             s.vx = 0;
             s.state = 'windup';
             s.hitPlayer = false;
             s.leapCount += 1;
-            if (dist < (p2 ? 175 : 148)) {
+            if (dist < (p4 ? 205 : p2 ? 175 : 148)) {
               s.attackType = 'combo';
               s.comboStep = 1;
-              s.timer = p2 ? 0.22 : 0.36;
+              s.timer = p4 ? 0.14 : p3 ? 0.18 : p2 ? 0.22 : 0.36;
             } else if (s.leapCount % 3 === 0) {
               s.attackType = 'lightning';
-              s.timer = p2 ? 0.28 : 0.44;
-            } else if (dist > 205 && s.leapCount % 2 === 0) {
+              s.timer = p4 ? 0.2 : p3 ? 0.24 : p2 ? 0.28 : 0.44;
+            } else if (dist > 195 && s.leapCount % 2 === 0) {
               s.attackType = 'lunge';
-              s.timer = p2 ? 0.22 : 0.36;
+              s.timer = p4 ? 0.15 : p3 ? 0.19 : p2 ? 0.22 : 0.36;
             } else {
               s.attackType = 'fire';
-              s.timer = p2 ? 0.24 : 0.38;
+              s.timer = p4 ? 0.15 : p3 ? 0.2 : p2 ? 0.24 : 0.38;
             }
           }
         } else if (s.state === 'windup') {
           s.vx *= 0.8;
           if (Math.random() < 0.65) {
-            spawnParticles(state, s.x + s.w / 2, s.y + 24, 1, '#8ef7ff', 100);
+            spawnParticles(state, s.x + s.w / 2, s.y + 24, 1, p4 ? '#ffffff' : '#8ef7ff', 100);
           }
           if (s.timer <= 0) {
             s.state = 'attack';
             s.hitPlayer = false;
             if (s.attackType === 'combo') {
               s.facing = dx < 0 ? -1 : 1;
-              s.attackDur = p2 ? (s.comboStep === 3 ? 0.2 : 0.14) : 0.19;
+              s.attackDur = p4 ? 0.12 : p2 ? (s.comboStep === 3 ? 0.2 : 0.14) : 0.19;
               s.timer = s.attackDur;
-              s.vx = s.facing * (p2 ? (s.comboStep === 3 ? 350 : 285) : 190);
-              if (audio) (s.comboStep === 3 ? audio.slashHeavy() : audio.slash());
+              s.vx = s.facing * (p4 ? 410 : p3 ? 340 : p2 ? (s.comboStep === 3 ? 350 : 285) : 190);
+              if (audio) (s.comboStep >= 3 ? audio.slashHeavy() : audio.slash());
             } else if (s.attackType === 'lunge') {
               s.facing = dx < 0 ? -1 : 1;
-              s.attackDur = 0.24;
-              s.timer = 0.24;
-              s.vx = s.facing * (p2 ? 680 : 510);
+              s.attackDur = p4 ? 0.2 : 0.24;
+              s.timer = s.attackDur;
+              s.vx = s.facing * (p4 ? 780 : p3 ? 720 : p2 ? 680 : 510);
               if (audio) audio.dash();
-              spawnParticles(state, s.x + s.w / 2, s.y + 48, 16, '#7ef7ff', 240);
+              spawnParticles(state, s.x + s.w / 2, s.y + 48, 16, p4 ? '#ffffff' : '#7ef7ff', 240);
             } else if (s.attackType === 'lightning') {
-              s.timer = p2 ? 0.24 : 0.32;
+              s.timer = p4 ? 0.18 : p2 ? 0.24 : 0.32;
               const targetX = clamp(p.x + p.w / 2 - 20, 185, W - 80);
               const alt1 = clamp(targetX + (targetX < W / 2 ? 140 : -140), 185, W - 80);
-              state.strikes.push({ x: targetX, w: 40, timer: p2 ? 0.4 : 0.58, active: false, hitPlayer: false });
-              state.strikes.push({ x: alt1, w: 40, timer: p2 ? 0.52 : 0.72, active: false, hitPlayer: false });
+              const tBase = p4 ? 0.3 : p3 ? 0.36 : p2 ? 0.4 : 0.58;
+              state.strikes.push({ x: targetX, w: 40, timer: tBase, active: false, hitPlayer: false, dmg: stormDmg });
+              state.strikes.push({ x: alt1, w: 40, timer: tBase + 0.1, active: false, hitPlayer: false, dmg: stormDmg });
               if (p2) {
                 const alt2 = clamp(targetX + (targetX < W / 2 ? 275 : -275), 185, W - 80);
-                state.strikes.push({ x: alt2, w: 40, timer: 0.64, active: false, hitPlayer: false });
+                state.strikes.push({ x: alt2, w: 40, timer: tBase + 0.2, active: false, hitPlayer: false, dmg: stormDmg });
+              }
+              if (p4) {
+                const alt3 = clamp(targetX + (targetX < W / 2 ? -110 : 110), 185, W - 80);
+                state.strikes.push({ x: alt3, w: 40, timer: tBase + 0.28, active: false, hitPlayer: false, dmg: stormDmg });
               }
               if (audio) audio.bowDraw();
             } else {
-              s.timer = 0.2;
+              s.timer = p4 ? 0.15 : 0.2;
               const bx = s.facing < 0 ? s.x - 24 : s.x + s.w + 2;
               state.projectiles.push({
                 owner: 'enemy',
                 kind: 'bolt',
+                dmg: stormDmg,
                 x: bx, y: 356, w: 26, h: 12,
-                vx: s.facing * (p2 ? 560 : 450), vy: 0, life: 2.2,
+                vx: s.facing * (p4 ? 640 : p3 ? 595 : p2 ? 560 : 450), vy: 0, life: 2.2,
               });
               if (p2) {
                 state.projectiles.push({
                   owner: 'enemy',
                   kind: 'bolt',
+                  dmg: stormDmg,
                   x: bx, y: 316, w: 24, h: 12,
-                  vx: s.facing * 470, vy: 0, life: 2.0,
+                  vx: s.facing * (p4 ? 545 : 470), vy: 0, life: 2.0,
                 });
               }
               if (audio) audio.slash();
@@ -1741,29 +1761,29 @@
               spawnParticles(state, (p.x + s.x + s.w / 2) / 2, p.y + 20, 20, '#b5fbff', 280);
             } else if (p.rollTimer <= 0 && aabb(hitBox, p)) {
               s.hitPlayer = true;
-              damagePlayer(state, 1, s.facing, audio, false);
+              damagePlayer(state, stormDmg, s.facing, audio, false);
             }
           }
           if (s.timer <= 0) {
-            const maxHits = p2 ? 3 : 2;
-            if (s.attackType === 'combo' && s.comboStep < maxHits && dist < (p2 ? 230 : 185)) {
+            const maxHits = p4 ? 4 : p2 ? 3 : 2;
+            if (s.attackType === 'combo' && s.comboStep < maxHits && dist < (p4 ? 260 : p2 ? 230 : 185)) {
               s.comboStep += 1;
               s.facing = dx < 0 ? -1 : 1;
               s.state = 'windup';
               s.vx = 0;
-              s.timer = p2 ? 0.08 : 0.16;
+              s.timer = p4 ? 0.05 : p3 ? 0.07 : p2 ? 0.08 : 0.16;
             } else {
               s.state = 'recover';
               s.vx = 0;
               s.comboStep = 0;
-              s.timer = p2 ? 0.2 : 0.44;
+              s.timer = p4 ? 0.13 : p3 ? 0.16 : p2 ? 0.2 : 0.44;
             }
           }
         } else if (s.state === 'recover') {
           s.vx *= 0.85;
           if (s.timer <= 0) {
             s.state = 'idle';
-            s.timer = p2 ? 0.13 : 0.36;
+            s.timer = p4 ? 0.08 : p3 ? 0.11 : p2 ? 0.13 : 0.36;
           }
         }
 
@@ -1771,7 +1791,7 @@
         moveAndCollide(s, dt, room);
         s.x = clamp(s.x, 184, 832);
         if (p.rollTimer <= 0 && aabb(p, s)) {
-          damagePlayer(state, 1, p.x + p.w / 2 < s.x + s.w / 2 ? -1 : 1, audio, false);
+          damagePlayer(state, stormDmg, p.x + p.w / 2 < s.x + s.w / 2 ? -1 : 1, audio, false);
         }
       } else {
       if (s.state === 'idle') {
@@ -2057,7 +2077,7 @@
         }
       } else if (!remove && pr.owner === 'enemy') {
         if (p.rollTimer <= 0 && aabb(pr, p)) {
-          damagePlayer(state, 1, pr.vx > 0 ? 1 : -1, audio, false);
+          damagePlayer(state, pr.dmg || 1, pr.vx > 0 ? 1 : -1, audio, false);
           spawnParticles(state, pr.x + pr.w / 2, pr.y + pr.h / 2, 14, pr.kind === 'bolt' ? '#7ef7ff' : '#ff6a1a', 200);
           remove = true;
         }
@@ -3857,7 +3877,7 @@
 
   function drawStormBoss(ctx, state) {
     const s = state.sentinel;
-    if (s.phase === 2) {
+    if (s.phase >= 2) {
       drawStormMonster(ctx, state);
       return;
     }
@@ -4934,7 +4954,13 @@
         ctx.textAlign = 'center';
         ctx.fillStyle = s.kind === 'storm' ? 'rgba(165, 240, 255, 0.92)' : 'rgba(245, 224, 162, 0.9)';
         ctx.font = 'bold 28px Georgia, serif';
-        ctx.fillText(s.kind === 'storm' ? 'SEÑOR DEL RAYO DERROTADO' : 'CABALLERO DERROTADO', W / 2, H / 2 - 48);
+        ctx.fillText(
+          s.kind === 'storm'
+            ? (s.phase === 3 ? '¿POR FIN HA CAÍDO...?' : s.phase === 2 ? 'TEMPESTAD DERROTADA...' : 'SEÑOR DEL RAYO DERROTADO')
+            : 'CABALLERO DERROTADO',
+          W / 2,
+          H / 2 - 48
+        );
         ctx.restore();
       }
     } else if (s.alive) {
@@ -4942,18 +4968,27 @@
       const bx = (W - bw) / 2;
       const by = H - 30;
       const isStorm = s.kind === 'storm';
+      const isFinalStorm = isStorm && s.phase === 4;
       ctx.fillStyle = 'rgba(14, 11, 10, 0.8)';
       ctx.fillRect(bx - 4, by - 4, bw + 8, 18);
-      ctx.fillStyle = isStorm ? (s.berserk ? '#6bf4ff' : '#38c8ff') : (s.berserk ? '#ff2a2a' : '#c43e1b');
+      ctx.fillStyle = isStorm
+        ? (isFinalStorm ? (Math.sin(state.time * 24) > 0 ? '#ffffff' : '#7ef7ff') : s.berserk ? '#6bf4ff' : '#38c8ff')
+        : (s.berserk ? '#ff2a2a' : '#c43e1b');
       ctx.fillRect(bx, by, bw * (s.hp / s.maxHp), 10);
-      ctx.strokeStyle = isStorm ? '#295d7a' : (s.berserk ? '#992020' : '#573628');
+      ctx.strokeStyle = isFinalStorm ? '#ffffff' : (isStorm ? '#295d7a' : (s.berserk ? '#992020' : '#573628'));
       ctx.strokeRect(bx, by, bw, 10);
-      ctx.fillStyle = isStorm ? '#ccf5ff' : (s.berserk ? '#ffcccc' : '#e5d4be');
+      ctx.fillStyle = isFinalStorm ? '#ffffff' : (isStorm ? '#ccf5ff' : (s.berserk ? '#ffcccc' : '#e5d4be'));
       ctx.font = '12px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.fillText(
         isStorm
-          ? (s.berserk ? 'TEMPESTAD DEL RAYO — BERSERKER' : 'SEÑOR DEL RAYO — FASE I')
+          ? (s.phase === 4
+              ? 'COLAPSO DEL RAYO — REVIVIDA 3/3 (DAÑO x2)'
+              : s.phase === 3
+                ? 'TORMENTA IMPLACABLE — REVIVIDA 2/3'
+                : s.phase === 2
+                  ? 'TEMPESTAD DEL RAYO — REVIVIDA 1/3'
+                  : 'SEÑOR DEL RAYO — FASE I')
           : (s.berserk ? 'ABOMINACIÓN DE LAS CENIZAS — BERSERKER' : 'CABALLERO DE LAS CENIZAS — FASE I'),
         W / 2,
         by - 8

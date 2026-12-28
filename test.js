@@ -302,25 +302,44 @@ function run(state, frames, overrides = {}) {
   assert.strictEqual(s.player.hasFireRelic, true, 'Fire Power carries into Room 2');
   assert.strictEqual(s.sentinel.kind, 'storm', 'Room 2 spawns the Storm Lord boss');
 
-  // Storm Boss ALSO has 2 phases: Phase 1 -> Fakeout -> Berserker Blast -> Phase 2 -> Storm Relic -> Armor Tier 3 -> VICTORY!
-  s.sentinel.hp = 1;
-  s.player.x = s.sentinel.x - 36;
-  s.player.y = 350;
-  s.player.facing = 1;
-  step(s, { ...IDLE, slashPressed: true }, FIXED_DT, null);
-  assert.strictEqual(s.sentinel.alive, true, 'Storm Boss Phase 1 enters fakeout');
-  assert.strictEqual(s.sentinel.state, 'fakeout');
-  s.player.x = 220; // back away from Storm Berserker blast
-  run(s, 180);
-  assert.strictEqual(s.sentinel.phase, 2, 'Storm Boss enters Phase 2 Berserker');
-  assert.strictEqual(s.sentinel.berserk, true);
-  run(s, 80);
+  // Storm Boss revives 3 times (Phases 1 -> 2 -> 3 -> 4 glass-cannon 2-dmg overload) -> Storm Relic -> Armor Tier 3 -> VICTORY!
+  for (let expectedNextPhase = 2; expectedNextPhase <= 4; expectedNextPhase++) {
+    s.sentinel.hp = 1;
+    s.player.invuln = 6;
+    s.player.x = s.sentinel.x - 36;
+    s.player.y = 350;
+    s.player.facing = 1;
+    s.player.slashCd = 0;
+    s.hitstop = 0;
+    step(s, { ...IDLE, slashPressed: true }, FIXED_DT, null);
+    assert.strictEqual(s.sentinel.alive, true, `Storm Boss enters fakeout before phase ${expectedNextPhase}`);
+    assert.strictEqual(s.sentinel.state, 'fakeout');
+    s.player.x = 220; // back away from Storm Berserker blast
+    run(s, 180);
+    assert.strictEqual(s.sentinel.phase, expectedNextPhase, `Storm Boss revives into Phase ${expectedNextPhase}`);
+    assert.strictEqual(s.sentinel.berserk, true);
+    run(s, 80);
+  }
+  assert.strictEqual(s.sentinel.maxHp, 12, 'Storm Boss final revival is fragile (12 HP)');
 
-  // Kill Storm Boss Phase 2 -> Storm Relic -> Armor Tier 3 -> Victory
+  // Verify Phase 4 hits for 2 damage!
+  s.player.hp = 3;
+  s.player.invuln = 0;
+  s.player.rollTimer = 0;
+  s.hitstop = 0;
+  s.player.x = s.sentinel.x + 10;
+  s.player.y = 350;
+  step(s, IDLE, FIXED_DT, null);
+  assert.strictEqual(s.player.hp, 1, 'Storm Boss final revival deals 2 damage per hit');
+
+  // Kill Storm Boss Phase 4 (final) -> Storm Relic -> Armor Tier 3 -> Victory
+  s.player.invuln = 1;
+  s.hitstop = 0;
   s.sentinel.hp = 1;
   s.player.x = s.sentinel.x - 36;
   s.player.y = 350;
   s.player.facing = 1;
+  s.player.slashCd = 0;
   step(s, { ...IDLE, slashPressed: true }, FIXED_DT, null);
   assert.strictEqual(s.sentinel.alive, false);
   assert.strictEqual(s.relic.kind, 'storm');
