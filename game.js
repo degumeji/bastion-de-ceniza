@@ -5143,7 +5143,24 @@
 
       // Multi-touch controls for mobile browsers (with thumb slide across D-pad)
       const touchPointers = new Map();
-      const touchBtns = Array.from(document.querySelectorAll('.touch-ui [data-key]'));
+      const touchBtns = Array.from(document.querySelectorAll('[data-key]'));
+
+      for (const fsBtn of document.querySelectorAll('[data-fs]')) {
+        fsBtn.addEventListener('click', () => {
+          audio.unlock();
+          const el = document.documentElement;
+          const req = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (!document.fullscreenElement && req) {
+            Promise.resolve(req.call(el)).then(() => {
+              if (screen.orientation && screen.orientation.lock) {
+                screen.orientation.lock('landscape').catch(() => {});
+              }
+            }).catch(() => {});
+          } else if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        });
+      }
 
       function syncTouchKeys(prevCodes) {
         const nextCodes = new Set();
