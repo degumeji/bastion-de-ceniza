@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bastión de Ceniza — Prototipo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0908;
+      color: #cfc6b8;
+      font-family: Georgia, "Times New Roman", serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      user-select: none;
+    }
+    canvas {
+      width: min(960px, 100%);
+      aspect-ratio: 16 / 9;
+      border: 1px solid #383028;
+      border-radius: 6px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 32px rgba(255, 146, 56, 0.08);
+      background: #100e0d;
+      display: block;
+    }
+    .hud-keys {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      color: #b5a998;
+      text-align: center;
+      line-height: 1.7;
+    }
+    .hud-keys kbd {
+      background: #1d1915;
+      border: 1px solid #4d4135;
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: #f6e7ce;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="960" height="540"></canvas>
+  <div class="hud-keys">
+    Mover: <kbd>←</kbd><kbd>→</kbd> (apuntar <kbd>↑</kbd><kbd>↓</kbd>) ·
+    Saltar: <kbd>Espacio</kbd> ·
+    Espada: <kbd>A</kbd> ·
+    Flecha: <kbd>S</kbd> ·
+    Rodar: <kbd>D</kbd> ·
+    Fuego: <kbd>E</kbd> ·
+    Audio: <kbd>M</kbd> ·
+    Reiniciar: <kbd>R</kbd> ·
+    <em>Mando Xbox/PS compatible</em>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

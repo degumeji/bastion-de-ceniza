@@ -1,0 +1,19 @@
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dependencies & logs
+node_modules/
+*.log
+
+# Build / release archives
+*.zip
+
+# Local test audio & unused drafts
+*.mp3
+*.wav
+*.ogg
+*.bak.*
+concept_art.jpg
