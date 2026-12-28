@@ -5119,18 +5119,115 @@
         keys.clear();
         justPressed.clear();
         justReleased.clear();
+        clearTouch();
       });
 
-      canvas.addEventListener('mousedown', (e) => {
+      canvas.addEventListener('pointerdown', (e) => {
         audio.unlock();
         if (state.status === 'title') {
           startGame();
           return;
         }
-        if (e.button === 0) justPressed.add('MouseLeft');
-        else if (e.button === 2) justPressed.add('MouseRight');
+        if (state.status === 'defeat' || state.status === 'victory') {
+          state = createState(0);
+          state.status = 'title';
+          audio.setMusic('menu', true);
+          return;
+        }
+        if (e.pointerType !== 'touch') {
+          if (e.button === 0) justPressed.add('MouseLeft');
+          else if (e.button === 2) justPressed.add('MouseRight');
+        }
       });
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // Multi-touch controls for mobile browsers (with thumb slide across D-pad)
+      const touchPointers = new Map();
+      const touchBtns = Array.from(document.querySelectorAll('.touch-ui [data-key]'));
+
+      function syncTouchKeys(prevCodes) {
+        const nextCodes = new Set();
+        const activeBtns = new Set();
+        for (const entry of touchPointers.values()) {
+          nextCodes.add(entry.code);
+          activeBtns.add(entry.btn);
+        }
+        for (const btn of touchBtns) btn.classList.toggle('active', activeBtns.has(btn));
+        for (const c of nextCodes) {
+          if (!prevCodes.has(c)) {
+            if (!keys.has(c)) justPressed.add(c);
+            keys.add(c);
+          }
+        }
+        for (const c of prevCodes) {
+          if (!nextCodes.has(c)) {
+            keys.delete(c);
+            justReleased.add(c);
+          }
+        }
+      }
+
+      function clearTouch() {
+        if (!touchPointers.size) return;
+        const prev = new Set(Array.from(touchPointers.values(), (x) => x.code));
+        touchPointers.clear();
+        syncTouchKeys(prev);
+      }
+
+      for (const btn of touchBtns) {
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          audio.unlock();
+          const code = btn.dataset.key;
+          if (code === 'KeyM') {
+            audio.toggleMute();
+            return;
+          }
+          if (code === 'KeyR') {
+            clearTouch();
+            state = createState(0);
+            state.status = 'title';
+            audio.setMusic('menu', true);
+            return;
+          }
+          if (state.status === 'title') {
+            startGame();
+            return;
+          }
+          if (state.status === 'defeat' || state.status === 'victory') {
+            clearTouch();
+            state = createState(0);
+            state.status = 'title';
+            audio.setMusic('menu', true);
+            return;
+          }
+          const prev = new Set(Array.from(touchPointers.values(), (x) => x.code));
+          touchPointers.set(e.pointerId, { code, btn, isDir: btn.hasAttribute('data-dir') });
+          syncTouchKeys(prev);
+        });
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        const cur = touchPointers.get(e.pointerId);
+        if (!cur || !cur.isDir) return;
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const target = el && el.closest ? el.closest('[data-dir]') : null;
+        if (target && target !== cur.btn) {
+          const prev = new Set(Array.from(touchPointers.values(), (x) => x.code));
+          touchPointers.set(e.pointerId, { code: target.dataset.key, btn: target, isDir: true });
+          syncTouchKeys(prev);
+        }
+      });
+
+      const releasePointer = (e) => {
+        if (!touchPointers.has(e.pointerId)) return;
+        const prev = new Set(Array.from(touchPointers.values(), (x) => x.code));
+        touchPointers.delete(e.pointerId);
+        syncTouchKeys(prev);
+      };
+      window.addEventListener('pointerup', releasePointer);
+      window.addEventListener('pointercancel', releasePointer);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) clearTouch(); });
 
       const has = (codes) => codes.some((c) => keys.has(c));
       const pressed = (codes) => codes.some((c) => justPressed.has(c));

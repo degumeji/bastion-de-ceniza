@@ -2,38 +2,57 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bastión de Ceniza — Prototipo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Bastión de Ceniza</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       background: #0a0908;
       color: #cfc6b8;
       font-family: Georgia, "Times New Roman", serif;
-      min-height: 100vh;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+    body {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      padding: 16px;
-      user-select: none;
+      gap: 8px;
+      padding: 8px;
+    }
+    .stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
     }
     canvas {
-      width: min(960px, 100%);
+      width: min(960px, 100%, calc((100dvh - 52px) * 16 / 9));
+      max-height: 100%;
       aspect-ratio: 16 / 9;
       border: 1px solid #383028;
       border-radius: 6px;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 32px rgba(255, 146, 56, 0.08);
       background: #100e0d;
       display: block;
+      touch-action: none;
     }
     .hud-keys {
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 13px;
       color: #b5a998;
       text-align: center;
-      line-height: 1.7;
+      line-height: 1.6;
+      flex: 0 0 auto;
     }
     .hud-keys kbd {
       background: #1d1915;
@@ -45,10 +64,133 @@
       font-family: ui-monospace, SFMono-Regular, monospace;
       font-size: 12px;
     }
+
+    /* Touch controls: hidden on desktop, shown on touch devices */
+    .touch-ui {
+      display: none;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: env(safe-area-inset-top, 8px) env(safe-area-inset-right, 10px) env(safe-area-inset-bottom, 10px) env(safe-area-inset-left, 10px);
+    }
+    .touch-top {
+      position: absolute;
+      top: max(8px, env(safe-area-inset-top, 8px));
+      right: max(10px, env(safe-area-inset-right, 10px));
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .touch-dpad {
+      position: absolute;
+      left: max(12px, env(safe-area-inset-left, 12px));
+      bottom: max(12px, env(safe-area-inset-bottom, 12px));
+      display: grid;
+      grid-template-columns: repeat(3, 50px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 4px;
+      pointer-events: auto;
+    }
+    .touch-actions {
+      position: absolute;
+      right: max(12px, env(safe-area-inset-right, 12px));
+      bottom: max(12px, env(safe-area-inset-bottom, 12px));
+      display: grid;
+      grid-template-columns: repeat(3, 56px);
+      grid-template-rows: repeat(2, 54px);
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .tbtn {
+      appearance: none;
+      border: 1.5px solid rgba(232, 198, 132, 0.38);
+      background: rgba(18, 15, 13, 0.62);
+      color: #f3e4c6;
+      border-radius: 12px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      touch-action: none;
+      backdrop-filter: blur(2px);
+    }
+    .tbtn span {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(243, 228, 198, 0.78);
+      margin-top: 2px;
+    }
+    .tbtn.mini {
+      width: 38px;
+      height: 34px;
+      font-size: 14px;
+      border-radius: 8px;
+    }
+    .tbtn.fire { border-color: rgba(255, 128, 56, 0.55); }
+    .tbtn.active {
+      background: rgba(232, 178, 86, 0.38);
+      border-color: #f7d996;
+      transform: scale(0.95);
+    }
+    .d-up { grid-column: 2; grid-row: 1; }
+    .d-left { grid-column: 1; grid-row: 2; }
+    .d-right { grid-column: 3; grid-row: 2; }
+    .d-down { grid-column: 2; grid-row: 3; }
+    .a-fire { grid-column: 1; grid-row: 1; }
+    .a-bow { grid-column: 2; grid-row: 1; }
+    .a-roll { grid-column: 3; grid-row: 1; }
+    .a-sword { grid-column: 1 / span 2; grid-row: 2; }
+    .a-jump { grid-column: 3; grid-row: 2; }
+
+    .rotate-tip {
+      display: none;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 11px;
+      color: #c9b595;
+      opacity: 0.85;
+      text-align: center;
+      padding: 4px 0;
+    }
+
+    @media (pointer: coarse), (hover: none) {
+      body { padding: 0; gap: 0; justify-content: flex-start; }
+      .stage { width: 100vw; height: 100dvh; }
+      canvas {
+        width: min(100vw, calc(100dvh * 16 / 9));
+        border-radius: 0;
+        border-left: 0;
+        border-right: 0;
+      }
+      .hud-keys { display: none; }
+      .touch-ui { display: block; }
+    }
+    @media (pointer: coarse) and (orientation: portrait) {
+      .stage { align-items: flex-start; padding-top: max(46px, env(safe-area-inset-top, 46px)); }
+      .rotate-tip {
+        display: block;
+        position: fixed;
+        top: max(10px, env(safe-area-inset-top, 10px));
+        left: 12px;
+        z-index: 21;
+      }
+    }
+    @media (max-height: 430px) and (pointer: coarse) {
+      .touch-dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 38px); }
+      .touch-actions { grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(2, 46px); gap: 6px; }
+      .tbtn { font-size: 16px; }
+    }
   </style>
 </head>
 <body>
-  <canvas id="game" width="960" height="540"></canvas>
+  <div class="stage">
+    <canvas id="game" width="960" height="540"></canvas>
+  </div>
   <div class="hud-keys">
     Mover: <kbd>←</kbd><kbd>→</kbd> (apuntar <kbd>↑</kbd><kbd>↓</kbd>) ·
     Saltar: <kbd>Espacio</kbd> ·
@@ -60,6 +202,31 @@
     Reiniciar: <kbd>R</kbd> ·
     <em>Mando Xbox/PS compatible</em>
   </div>
+
+  <div class="rotate-tip">↻ Gira el teléfono para pantalla completa</div>
+
+  <div class="touch-ui" aria-label="Controles táctiles">
+    <div class="touch-top">
+      <button type="button" class="tbtn mini" data-key="KeyM" aria-label="Silenciar">🔊</button>
+      <button type="button" class="tbtn mini" data-key="KeyR" aria-label="Reiniciar">↻</button>
+    </div>
+
+    <div class="touch-dpad" data-dpad>
+      <button type="button" class="tbtn d-up" data-key="ArrowUp" data-dir aria-label="Arriba">▲</button>
+      <button type="button" class="tbtn d-left" data-key="ArrowLeft" data-dir aria-label="Izquierda">◀</button>
+      <button type="button" class="tbtn d-right" data-key="ArrowRight" data-dir aria-label="Derecha">▶</button>
+      <button type="button" class="tbtn d-down" data-key="ArrowDown" data-dir aria-label="Abajo">▼</button>
+    </div>
+
+    <div class="touch-actions">
+      <button type="button" class="tbtn fire a-fire" data-key="KeyE" aria-label="Fuego">🔥<span>FUEGO</span></button>
+      <button type="button" class="tbtn a-bow" data-key="KeyS" aria-label="Arco">🏹<span>ARCO</span></button>
+      <button type="button" class="tbtn a-roll" data-key="KeyD" aria-label="Rodar">⤻<span>RODAR</span></button>
+      <button type="button" class="tbtn a-sword" data-key="KeyA" aria-label="Espada">⚔<span>ESPADA</span></button>
+      <button type="button" class="tbtn a-jump" data-key="Space" aria-label="Saltar">⤒<span>SALTAR</span></button>
+    </div>
+  </div>
+
   <script src="game.js"></script>
 </body>
 </html>
