@@ -65,17 +65,17 @@
       font-size: 12px;
     }
 
-    /* Mobile handheld shell & touch controls (hidden on wide desktop) */
+    /* Mobile UI: hidden on wide desktop */
     .mobile-bar, .touch-ui { display: none; }
 
     .tbtn {
       appearance: none;
-      border: 1.5px solid rgba(219, 184, 118, 0.42);
-      background: linear-gradient(180deg, rgba(34, 28, 24, 0.82), rgba(16, 13, 11, 0.9));
-      color: #f3e4c6;
-      border-radius: 14px;
+      border: 2px solid rgba(219, 184, 118, 0.48);
+      background: linear-gradient(180deg, rgba(36, 30, 25, 0.86), rgba(16, 13, 11, 0.94));
+      color: #f5e7cb;
+      border-radius: 50%;
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: 17px;
+      font-size: 24px;
       font-weight: 700;
       display: flex;
       flex-direction: column;
@@ -84,73 +84,126 @@
       line-height: 1;
       cursor: pointer;
       touch-action: none;
-      box-shadow: inset 0 1px 0 rgba(255, 232, 185, 0.12), 0 4px 12px rgba(0, 0, 0, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 232, 185, 0.16), 0 6px 16px rgba(0, 0, 0, 0.52);
+      transition: transform 0.06s ease, background 0.08s ease;
     }
-    .tbtn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .tbtn svg {
+      width: 26px;
+      height: 26px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
     .tbtn span {
-      font-size: 9px;
+      font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.06em;
-      color: rgba(243, 228, 198, 0.78);
+      color: rgba(245, 231, 203, 0.85);
       margin-top: 3px;
     }
     .tbtn.mini {
-      width: 36px;
-      height: 32px;
-      border-radius: 8px;
-      font-size: 14px;
+      width: 40px;
+      height: 36px;
+      border-radius: 10px;
+      border-width: 1.5px;
+      font-size: 15px;
     }
-    .tbtn.mini svg { width: 16px; height: 16px; }
+    .tbtn.mini svg { width: 18px; height: 18px; }
+    .tbtn.mini.muted { opacity: 0.45; }
+
     .tbtn.primary {
-      border-color: rgba(242, 206, 132, 0.72);
-      background: linear-gradient(180deg, rgba(64, 48, 30, 0.86), rgba(28, 20, 14, 0.94));
+      border-color: rgba(247, 211, 138, 0.85);
+      background: linear-gradient(180deg, rgba(74, 54, 32, 0.92), rgba(32, 22, 14, 0.96));
+    }
+    .tbtn.jump {
+      border-color: rgba(224, 198, 145, 0.72);
+      background: linear-gradient(180deg, rgba(46, 39, 32, 0.9), rgba(20, 17, 14, 0.96));
     }
     .tbtn.fire {
-      border-color: rgba(255, 132, 56, 0.65);
-      color: #ffb26b;
+      display: none;
+      border-color: rgba(255, 136, 56, 0.82);
+      background: linear-gradient(180deg, rgba(84, 34, 16, 0.92), rgba(38, 14, 8, 0.96));
+      color: #ffb870;
+    }
+    .tbtn.fire.unlocked { display: flex; }
+    .tbtn.fire.burning {
+      border-color: #ffe29a;
+      box-shadow: 0 0 18px rgba(255, 122, 36, 0.75);
+    }
+    .tbtn.fire.cooling { opacity: 0.42; }
+    .tbtn.storm {
+      border-color: rgba(122, 224, 255, 0.85);
+      color: #9be8ff;
     }
     .tbtn.active {
-      background: rgba(232, 178, 86, 0.42);
-      border-color: #ffe3a3;
-      transform: scale(0.94);
+      background: rgba(236, 184, 92, 0.48);
+      border-color: #fff0c2;
+      transform: scale(0.92);
     }
 
-    .touch-dpad {
-      display: grid;
-      grid-template-columns: repeat(3, 48px);
-      grid-template-rows: repeat(3, 44px);
-      gap: 4px;
+    /* Left thumb: 2 HUGE side-scroller movement pads (no tiny 4-way grid) */
+    .move-pad {
+      display: flex;
+      align-items: center;
+      gap: 12px;
       pointer-events: auto;
     }
-    .touch-actions {
+    .move-btn {
+      width: clamp(72px, 20vw, 88px);
+      height: clamp(72px, 19vw, 84px);
+      border-radius: 22px;
+      font-size: 30px;
+    }
+
+    /* Right thumb: ergonomic action arc (huge Sword + Jump, secondary Roll + Bow, contextual Fire) */
+    .action-pad {
+      position: relative;
       display: grid;
-      grid-template-columns: repeat(3, 54px);
-      grid-template-rows: repeat(2, 54px);
-      gap: 8px;
+      grid-template-columns: auto auto;
+      grid-template-rows: auto auto;
+      gap: 12px 14px;
+      align-items: end;
+      justify-items: center;
       pointer-events: auto;
     }
-    .d-up { grid-column: 2; grid-row: 1; }
-    .d-left { grid-column: 1; grid-row: 2; }
-    .d-right { grid-column: 3; grid-row: 2; }
-    .d-down { grid-column: 2; grid-row: 3; }
-    .a-fire { grid-column: 1; grid-row: 1; }
-    .a-bow { grid-column: 2; grid-row: 1; }
-    .a-roll { grid-column: 3; grid-row: 1; }
-    .a-sword { grid-column: 1 / span 2; grid-row: 2; }
-    .a-jump { grid-column: 3; grid-row: 2; }
+    .btn-bow, .btn-roll {
+      width: clamp(58px, 16vw, 68px);
+      height: clamp(58px, 16vw, 68px);
+    }
+    .btn-bow svg, .btn-roll svg { width: 22px; height: 22px; }
+    .btn-sword {
+      width: clamp(78px, 22vw, 90px);
+      height: clamp(78px, 22vw, 90px);
+    }
+    .btn-sword svg { width: 30px; height: 30px; }
+    .btn-jump {
+      width: clamp(72px, 20vw, 84px);
+      height: clamp(72px, 20vw, 84px);
+    }
+    .btn-jump svg { width: 28px; height: 28px; }
+    .btn-fire {
+      position: absolute;
+      left: -64px;
+      top: 4px;
+      width: 58px;
+      height: 58px;
+    }
+    .btn-fire svg { width: 22px; height: 22px; }
 
     .fs-pill {
       display: none;
       align-items: center;
       gap: 6px;
-      padding: 7px 14px;
+      padding: 9px 16px;
       border-radius: 999px;
-      border: 1px solid rgba(219, 184, 118, 0.36);
-      background: rgba(28, 22, 18, 0.85);
-      color: #e9d6b2;
+      border: 1.5px solid rgba(219, 184, 118, 0.45);
+      background: rgba(30, 24, 19, 0.9);
+      color: #f0dfb9;
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 12px;
+      font-weight: 700;
       letter-spacing: 0.04em;
       cursor: pointer;
     }
@@ -161,7 +214,7 @@
         padding: 0;
         gap: 0;
         justify-content: flex-start;
-        background: radial-gradient(circle at 50% 28%, #181310 0%, #0b0908 70%);
+        background: radial-gradient(circle at 50% 24%, #181310 0%, #0b0908 72%);
       }
       .hud-keys { display: none; }
       .touch-ui { display: flex; }
@@ -169,11 +222,11 @@
         border-radius: 0;
         border-left: 0;
         border-right: 0;
-        border-color: rgba(219, 184, 118, 0.25);
+        border-color: rgba(219, 184, 118, 0.28);
         box-shadow: 0 10px 34px rgba(0, 0, 0, 0.75);
       }
 
-      /* Landscape: true edge-to-edge game + translucent floating controls */
+      /* Landscape: full-screen arena + large translucent thumb controls */
       .stage {
         width: 100vw;
         height: 100dvh;
@@ -187,32 +240,41 @@
         display: flex;
         position: fixed;
         top: max(8px, env(safe-area-inset-top, 8px));
-        right: max(10px, env(safe-area-inset-right, 10px));
+        right: max(12px, env(safe-area-inset-right, 12px));
         z-index: 25;
-        gap: 6px;
       }
       .mobile-title { display: none; }
-      .mobile-bar-btns { display: flex; gap: 6px; }
+      .mobile-bar-btns { display: flex; gap: 8px; }
       .touch-ui {
         position: fixed;
         inset: 0;
         pointer-events: none;
         z-index: 20;
         align-items: flex-end;
-        padding: 10px max(12px, env(safe-area-inset-right, 12px)) max(12px, env(safe-area-inset-bottom, 12px)) max(12px, env(safe-area-inset-left, 12px));
+        padding: 10px max(16px, env(safe-area-inset-right, 16px)) max(14px, env(safe-area-inset-bottom, 14px)) max(16px, env(safe-area-inset-left, 16px));
       }
       .deck-row {
         width: 100%;
         display: flex;
         align-items: flex-end;
         justify-content: space-between;
-        gap: 10px;
+        gap: 12px;
       }
-      .touch-ui .tbtn { opacity: 0.78; }
+      .touch-ui .tbtn { opacity: 0.74; }
       .touch-ui .tbtn.active { opacity: 1; }
     }
 
-    /* Portrait: sleek handheld console deck (no awkward empty black void) */
+    /* Landscape short phones (e.g. 375-430px tall) keep buttons big & thumb-friendly */
+    @media (max-height: 460px) and (pointer: coarse), (max-height: 460px) and (hover: none), (max-height: 460px) and (max-width: 920px) {
+      .move-btn { width: 70px; height: 68px; font-size: 28px; }
+      .btn-sword { width: 76px; height: 76px; }
+      .btn-jump { width: 70px; height: 70px; }
+      .btn-bow, .btn-roll { width: 56px; height: 56px; }
+      .btn-fire { width: 54px; height: 54px; left: -62px; }
+      .action-pad { gap: 9px 12px; }
+    }
+
+    /* Portrait: handheld console deck filling lower half with large ergonomic buttons */
     @media (pointer: coarse) and (orientation: portrait), (hover: none) and (orientation: portrait), (max-width: 820px) and (orientation: portrait) {
       .mobile-bar {
         position: static;
@@ -221,7 +283,7 @@
         align-items: center;
         justify-content: space-between;
         background: #120f0d;
-        border-bottom: 1px solid rgba(219, 184, 118, 0.18);
+        border-bottom: 1px solid rgba(219, 184, 118, 0.2);
       }
       .mobile-title {
         display: block;
@@ -230,7 +292,6 @@
         color: #e6cfa0;
         text-transform: uppercase;
       }
-      .mobile-bar-btns { display: flex; gap: 6px; }
       .stage {
         width: 100%;
         height: auto;
@@ -239,7 +300,7 @@
       }
       canvas {
         width: 100%;
-        max-height: 46dvh;
+        max-height: 45dvh;
       }
       .touch-ui {
         position: relative;
@@ -250,35 +311,18 @@
         flex-direction: column;
         align-items: center;
         justify-content: space-evenly;
-        padding: 12px 12px max(18px, env(safe-area-inset-bottom, 18px));
-        background: linear-gradient(180deg, #14100e 0%, #0d0b0a 100%);
+        padding: 14px 16px max(22px, env(safe-area-inset-bottom, 22px));
+        background: linear-gradient(180deg, #15110e 0%, #0d0b0a 100%);
         border-top: 1px solid rgba(219, 184, 118, 0.22);
       }
       .touch-ui .tbtn { opacity: 1; }
       .fs-pill { display: inline-flex; }
       .deck-row {
         width: 100%;
-        max-width: 440px;
-        display: flex;
-        align-items: center;
+        max-width: 460px;
+        align-items: flex-end;
         justify-content: space-between;
-        gap: 10px;
       }
-      .touch-dpad {
-        grid-template-columns: repeat(3, clamp(42px, 12.5vw, 52px));
-        grid-template-rows: repeat(3, clamp(40px, 11.5vw, 48px));
-      }
-      .touch-actions {
-        grid-template-columns: repeat(3, clamp(46px, 14vw, 58px));
-        grid-template-rows: repeat(2, clamp(48px, 13.5vw, 58px));
-        gap: 7px;
-      }
-    }
-
-    @media (max-height: 440px) and (pointer: coarse), (max-height: 440px) and (hover: none), (max-height: 440px) and (max-width: 820px) {
-      .touch-dpad { grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 36px); }
-      .touch-actions { grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 44px); gap: 6px; }
-      .tbtn { font-size: 15px; border-radius: 10px; }
     }
   </style>
 </head>
@@ -289,7 +333,7 @@
       <button type="button" class="tbtn mini" data-fs aria-label="Pantalla completa">
         <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
       </button>
-      <button type="button" class="tbtn mini" data-key="KeyM" aria-label="Silenciar">
+      <button type="button" class="tbtn mini" data-key="KeyM" data-mute-btn aria-label="Silenciar">
         <svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
       </button>
       <button type="button" class="tbtn mini" data-key="KeyR" aria-label="Reiniciar">
@@ -315,34 +359,32 @@
   </div>
 
   <div class="touch-ui" aria-label="Controles táctiles">
-    <button type="button" class="fs-pill" data-fs>⛶ JUGAR EN HORIZONTAL (PANTALLA COMPLETA)</button>
+    <button type="button" class="fs-pill" data-fs>⛶ JUGAR EN HORIZONTAL</button>
 
     <div class="deck-row">
-      <div class="touch-dpad" data-dpad>
-        <button type="button" class="tbtn d-up" data-key="ArrowUp" data-dir aria-label="Arriba">▲</button>
-        <button type="button" class="tbtn d-left" data-key="ArrowLeft" data-dir aria-label="Izquierda">◀</button>
-        <button type="button" class="tbtn d-right" data-key="ArrowRight" data-dir aria-label="Derecha">▶</button>
-        <button type="button" class="tbtn d-down" data-key="ArrowDown" data-dir aria-label="Abajo">▼</button>
+      <div class="move-pad" data-dpad>
+        <button type="button" class="tbtn move-btn" data-key="ArrowLeft" data-dir aria-label="Izquierda">◀</button>
+        <button type="button" class="tbtn move-btn" data-key="ArrowRight" data-dir aria-label="Derecha">▶</button>
       </div>
 
-      <div class="touch-actions">
-        <button type="button" class="tbtn fire a-fire" data-key="KeyE" aria-label="Fuego">
+      <div class="action-pad">
+        <button type="button" class="tbtn fire btn-fire" data-key="KeyE" data-fire-btn aria-label="Fuego">
           <svg viewBox="0 0 24 24"><path d="M12 2c2 4 6 6 6 11a6 6 0 1 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3 1-5 1-7z"/></svg>
           <span>FUEGO</span>
         </button>
-        <button type="button" class="tbtn a-bow" data-key="KeyS" aria-label="Arco">
+        <button type="button" class="tbtn btn-bow" data-key="KeyS" aria-label="Arco">
           <svg viewBox="0 0 24 24"><path d="M5 19L19 5M14 5h5v5M7 5c4 3 9 8 12 12"/></svg>
           <span>ARCO</span>
         </button>
-        <button type="button" class="tbtn a-roll" data-key="KeyD" aria-label="Rodar">
+        <button type="button" class="tbtn btn-roll" data-key="KeyD" data-roll-btn aria-label="Rodar">
           <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 16v-4h4"/></svg>
           <span>RODAR</span>
         </button>
-        <button type="button" class="tbtn primary a-sword" data-key="KeyA" aria-label="Espada">
+        <button type="button" class="tbtn primary btn-sword" data-key="KeyA" aria-label="Espada">
           <svg viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>
           <span>ESPADA</span>
         </button>
-        <button type="button" class="tbtn a-jump" data-key="Space" aria-label="Saltar">
+        <button type="button" class="tbtn jump btn-jump" data-key="Space" aria-label="Saltar">
           <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
           <span>SALTAR</span>
         </button>

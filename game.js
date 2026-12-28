@@ -5141,9 +5141,23 @@
       });
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-      // Multi-touch controls for mobile browsers (with thumb slide across D-pad)
+      // Multi-touch controls for mobile browsers (with thumb slide across movement pad)
       const touchPointers = new Map();
       const touchBtns = Array.from(document.querySelectorAll('[data-key]'));
+      const fireBtnEl = document.querySelector('[data-fire-btn]');
+      const rollBtnEl = document.querySelector('[data-roll-btn]');
+      const muteBtnEl = document.querySelector('[data-mute-btn]');
+
+      function syncMobileHudState() {
+        const p = state.player;
+        if (fireBtnEl) {
+          fireBtnEl.classList.toggle('unlocked', !!p.hasFireRelic);
+          fireBtnEl.classList.toggle('burning', p.fireTimer > 0);
+          fireBtnEl.classList.toggle('cooling', p.hasFireRelic && p.fireTimer <= 0 && p.fireCd > 0);
+        }
+        if (rollBtnEl) rollBtnEl.classList.toggle('storm', !!p.hasStormRelic);
+        if (muteBtnEl) muteBtnEl.classList.toggle('muted', audio.isMuted());
+      }
 
       for (const fsBtn of document.querySelectorAll('[data-fs]')) {
         fsBtn.addEventListener('click', () => {
@@ -5220,6 +5234,7 @@
           }
           const prev = new Set(Array.from(touchPointers.values(), (x) => x.code));
           touchPointers.set(e.pointerId, { code, btn, isDir: btn.hasAttribute('data-dir') });
+          if (navigator.vibrate && !btn.hasAttribute('data-dir')) navigator.vibrate(10);
           syncTouchKeys(prev);
         });
       }
@@ -5326,6 +5341,7 @@
         }
 
         render(ctx, state, audio);
+        syncMobileHudState();
         requestAnimationFrame(loop);
       }
 
