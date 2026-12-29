@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const { createState, step, ROOM, ROOMS, CFG, FIXED_DT } = require('./game.js');
+const { createState, createPracticeState, step, ROOM, ROOMS, CFG, FIXED_DT } = require('./game.js');
 
 const IDLE = {
   left: false, right: false, up: false, down: false,
@@ -352,18 +352,25 @@ function run(state, frames, overrides = {}) {
   assert.strictEqual(s.player.hasStormRelic, true, 'Storm Relic unlocks Storm Speed & Electric Roll');
   assert.strictEqual(s.doorOpen, true);
 
-  // Verify Storm Relic gives faster run speed and Electric Roll damages enemies on contact!
+  // Verify Phase-Shift (D): 100% invulnerable displacement with ZERO attack damage; Storm Relic shortens cooldown!
   const sr = createState(0, { armorTier: 2, hasFireRelic: true, hasStormRelic: true });
   sr.player.hasSword = true;
-  sr.player.x = sr.minions[0].x - 28;
+  sr.player.x = sr.minions[0].x - 24;
   sr.player.y = 350;
   sr.player.facing = 1;
+  sr.player.hp = 3;
+  sr.player.invuln = 0;
   const mHp0 = sr.minions[0].hp;
+  // Fire an enemy projectile right onto the player while phasing through the minion!
+  sr.projectiles.push({ owner: 'enemy', kind: 'fire', x: sr.player.x + 8, y: 356, w: 20, h: 20, vx: -120, vy: 0, life: 1 });
   step(sr, { ...IDLE, dashPressed: true }, FIXED_DT, null);
-  run(sr, 6);
-  assert.strictEqual(sr.minions[0].hp, mHp0 - 2, 'Electric Roll should zap enemies for 2 damage');
+  assert(sr.player.rollCd <= CFG.stormRollCooldown, 'Storm Relic shortens Phase-Shift cooldown');
+  run(sr, 8);
+  assert.strictEqual(sr.player.hp, 3, 'Phase-Shift grants full invulnerability through enemies and projectiles');
+  assert.strictEqual(sr.minions[0].hp, mHp0, 'Phase-Shift is pure invulnerable movement (deals 0 attack damage)');
+  assert(sr.player.x > sr.minions[0].x, 'Phase-Shift passes cleanly through enemies to their back');
 
-  // Crossing Room 2 portcullis now enters Room 3 (Catacumbas de Obsidiana) where you use Electric Roll vs Shield Knights!
+  // Crossing Room 2 portcullis enters Room 3 (Catacumbas de Obsidiana)
   s.player.x = ROOMS[2].door.x + 8;
   s.player.y = ROOMS[2].door.y + 40;
   step(s, IDLE, FIXED_DT, null);
@@ -387,14 +394,29 @@ function run(state, frames, overrides = {}) {
   assert.strictEqual(shieldKnight.shielded, true, 'frontal normal sword should be blocked by shield');
   assert.strictEqual(shieldKnight.hp, skHp0, 'blocked hit deals 0 damage');
 
-  // Electric Roll shatters the shield and damages the Shield Knight!
+  // Phase-Shift (D) invulnerably through Shield Knight -> slash from behind shatters shield!
   s.player.rollCd = 0;
   s.player.x = shieldKnight.x - 24;
   s.player.facing = 1;
   step(s, { ...IDLE, dashPressed: true }, FIXED_DT, null);
-  run(s, 6);
-  assert.strictEqual(shieldKnight.shielded, false, 'Electric Roll shatters Shield Knight shield');
-  assert(shieldKnight.hp < skHp0, 'Electric Roll damages Shield Knight');
+  run(s, 16);
+  s.player.facing = -1;
+  s.player.x = shieldKnight.x + shieldKnight.w + 8;
+  s.player.slashCd = 0;
+  step(s, { ...IDLE, slashPressed: true }, FIXED_DT, null);
+  assert.strictEqual(shieldKnight.shielded, false, 'backstab after Phase-Shift shatters Shield Knight shield');
+  assert(shieldKnight.hp < skHp0, 'backstab after Phase-Shift damages Shield Knight');
+
+  // Verify Boss Practice Mode spawns each boss with the expected tier & relics
+  const p1 = createPracticeState(1);
+  const p2 = createPracticeState(2);
+  const p3 = createPracticeState(3);
+  assert.strictEqual(p1.practice, true);
+  assert.strictEqual(p1.sentinel.kind, 'ash');
+  assert.strictEqual(p2.sentinel.kind, 'storm');
+  assert.strictEqual(p2.player.hasFireRelic, true);
+  assert.strictEqual(p3.sentinel.kind, 'void');
+  assert.strictEqual(p3.player.hasStormRelic, true);
 
   // Clear Room 3 enemies -> open portcullis -> enter Room 4 (Santuario del Eclipse — Boss 3 Void Sovereign!)
   s.minionQueue = 0;

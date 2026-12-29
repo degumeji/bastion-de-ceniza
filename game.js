@@ -171,9 +171,10 @@
     jumpCut: 0.48,
     coyoteTime: 0.1,
     jumpBuffer: 0.12,
-    rollSpeed: 395,
-    rollDuration: 0.22,
+    rollSpeed: 425,
+    rollDuration: 0.26,
     rollCooldown: 0.48,
+    stormRollCooldown: 0.28,
     slashDuration: 0.17,
     slashCooldown: 0.18,
     comboWindow: 0.48,
@@ -579,6 +580,8 @@
       roomFade: 0.55,
       flashSky: 0,
       paused: false,
+      practice: !!(carry && carry.practice),
+      practiceBoss: carry && carry.practiceBoss ? carry.practiceBoss : null,
       status: 'playing', // 'title' | 'playing' | 'victory' | 'defeat'
       hitstop: 0,
       shake: 0,
@@ -589,6 +592,7 @@
       relic: { active: false, descending: false, kind: isVoid ? 'eclipse' : isStorm ? 'storm' : 'fire', x: 0, y: 0, targetY: 354, w: 26, h: 26 },
       soul: { active: false, x: 0, y: 0, t: 0 },
       debris: [],
+      afterimages: [],
       shockwaves: [], // expanding visual AOE rings on Berserker explosions
       strikes: [],    // Room 2 sky lightning strikes
       minions: initialMinions,
@@ -598,7 +602,7 @@
         text: roomIndex === 0
           ? 'TOMA LA ESPADA SAGRADA PARA FORJAR TU ARMADURA'
           : roomIndex === 3
-            ? 'CATACUMBAS · ROMPE ESCUDOS CON RODAR⚡ (D) O FUEGO (E)'
+            ? 'CATACUMBAS · ATRAVIESA ESCUDOS CON PASO (D) O QUÉMALOS CON FUEGO (E)'
             : room.name,
         color: isVoid ? '#e39bff' : isStorm ? '#9be8ff' : '#f5de9e',
         timer: 2.1,
@@ -681,6 +685,22 @@
       rain,
     };
   }
+
+  function createPracticeState(bossNum) {
+    if (bossNum === 2) {
+      return createState(2, { hp: 3, armorTier: 1, hasFireRelic: true, hasStormRelic: false, practice: true, practiceBoss: 2 });
+    }
+    if (bossNum === 3) {
+      return createState(4, { hp: 3, armorTier: 2, hasFireRelic: true, hasStormRelic: true, practice: true, practiceBoss: 3 });
+    }
+    return createState(1, { hp: 3, armorTier: 0, hasFireRelic: false, hasStormRelic: false, practice: true, practiceBoss: 1 });
+  }
+
+  const PRACTICE_BTNS = [
+    { boss: 1, x: 145, y: 438, w: 210, h: 36, label: '[1] JEFE 1 · CENIZAS', accent: '#ff9642' },
+    { boss: 2, x: 375, y: 438, w: 210, h: 36, label: '[2] JEFE 2 · RAYO', accent: '#7ef7ff' },
+    { boss: 3, x: 605, y: 438, w: 210, h: 36, label: '[3] JEFE 3 · VACÍO', accent: '#e08cff' },
+  ];
 
   function advanceToRoom(state, nextIndex, audio) {
     // Hardcore rule: remaining HP carries over without refilling between rooms!
@@ -791,7 +811,7 @@
 
   function damagePlayer(state, amount, knockDir, audio, lethalHazard = false) {
     const p = state.player;
-    if ((!lethalHazard && p.invuln > 0) || state.status !== 'playing') return false;
+    if ((!lethalHazard && (p.invuln > 0 || p.rollTimer > 0)) || state.status !== 'playing') return false;
     p.hp = lethalHazard ? 0 : Math.max(0, p.hp - amount);
     if (state.run) state.run.hitsTaken += 1;
     p.invuln = CFG.invulnTime;
@@ -853,7 +873,7 @@
         state.shake = 2.5;
         if (audio) audio.clash();
         spawnParticles(state, m.x + (m.facing > 0 ? m.w : 0), m.y + 22, 10, '#c8d4e3', 190);
-        showNotice(state, '¡ESCUDO! USA RODAR⚡ (D), FUEGO (E) O POR LA ESPALDA', '#9be8ff');
+        showNotice(state, '¡ESCUDO! ATRAVIESA CON PASO (D) Y ATACA DETRÁS, O USA FUEGO (E)', '#9be8ff');
         return false;
       }
       m.shielded = false;
@@ -1109,6 +1129,11 @@
       if (sw.life <= 0) state.shockwaves.splice(i, 1);
     }
 
+    for (let i = state.afterimages.length - 1; i >= 0; i--) {
+      state.afterimages[i].life -= dt;
+      if (state.afterimages[i].life <= 0) state.afterimages.splice(i, 1);
+    }
+
     // Animate falling/exploding armor shards even on defeat/victory screens
     for (const d of state.debris) {
       d.vy = Math.min(CFG.maxFall, d.vy + CFG.gravity * 0.85 * dt);
@@ -1264,7 +1289,7 @@
             isEclipseRelic
               ? '¡ARMADURA DIVINA DEL ECLIPSE (NIV. 4)! CRUZA EL RASTRILLO →'
               : isStormRelic
-                ? '¡PODER DEL RAYO! +VELOCIDAD Y RODADA ELÉCTRICA (D)'
+                ? '¡PASO RELÁMPAGO (D)! +VELOCIDAD Y RECARGA RÁPIDA'
                 : '¡ARMADURA DE LUZ NIV. 2 + FUEGO (E)!',
             isEclipseRelic ? '#f0b8ff' : isStormRelic ? '#a6f4ff' : '#ffe694'
           );
@@ -1347,25 +1372,25 @@
       if (audio) audio.step();
     }
 
-    // Short medieval dodge-roll (D — becomes Electric Roll with Storm Relic, zapping enemies!)
+    // Ethereal Phase-Shift (D — pure invulnerable light displacement, zero attack damage; faster & shorter CD with Storm Relic!)
     if (input.dashPressed && p.rollCd <= 0 && (p.grounded || p.canAirRoll)) {
       state.btnFlash.dash = 0.2;
       p.rollTimer = CFG.rollDuration;
-      p.rollCd = CFG.rollCooldown;
-      p.rollHitEnemy = false;
+      p.rollCd = p.hasStormRelic ? CFG.stormRollCooldown : CFG.rollCooldown;
       p.bowDraw = 0;
       if (!p.grounded) p.canAirRoll = false;
-      p.vy = p.grounded ? 0 : Math.min(p.vy, -60);
-      p.vx = p.facing * CFG.rollSpeed * (p.hasStormRelic ? 1.18 : 1);
-      if (audio) (p.hasStormRelic ? audio.clash() : audio.dash());
+      p.vy = 0;
+      p.vx = p.facing * CFG.rollSpeed * (p.hasStormRelic ? 1.2 : 1);
+      if (audio) audio.dash();
+      state.afterimages.push({ x: p.x, y: p.y, facing: p.facing, storm: p.hasStormRelic, life: 0.22, maxLife: 0.22 });
       spawnParticles(
         state,
         p.x + p.w / 2,
-        p.y + p.h - 4,
-        p.hasStormRelic ? 14 : 8,
-        p.hasStormRelic ? '#8ef7ff' : '#a89c8a',
-        p.hasStormRelic ? 170 : 110,
-        1.2,
+        p.y + p.h * 0.5,
+        p.hasStormRelic ? 14 : 10,
+        p.hasStormRelic ? '#8ef7ff' : '#fff0bd',
+        p.hasStormRelic ? 185 : 135,
+        1.4,
         p.facing > 0 ? Math.PI : 0
       );
     }
@@ -1373,31 +1398,20 @@
     if (p.rollTimer > 0) {
       p.rollTimer = Math.max(0, p.rollTimer - dt);
       const t = 1 - p.rollTimer / CFG.rollDuration;
-      p.vx = p.facing * CFG.rollSpeed * (p.hasStormRelic ? 1.18 : 1) * (1 - t * 0.28);
-      p.vy = Math.min(CFG.maxFall, p.vy + CFG.gravity * 0.35 * dt);
-      if (p.hasStormRelic && Math.random() < 0.85) {
-        spawnParticles(state, p.x + p.w / 2, p.y + p.h / 2, 1, Math.random() < 0.5 ? '#8ef7ff' : '#ffffff', 120);
-      } else if (p.grounded && Math.random() < 0.45) {
-        spawnParticles(state, p.x + p.w / 2, p.y + p.h - 2, 1, '#998d7c', 55, 0.9, -Math.PI / 2);
+      p.vx = p.facing * CFG.rollSpeed * (p.hasStormRelic ? 1.2 : 1) * (1 - t * 0.22);
+      p.vy = 0;
+      if (Math.random() < 0.72) {
+        state.afterimages.push({ x: p.x, y: p.y, facing: p.facing, storm: p.hasStormRelic, life: 0.18, maxLife: 0.18 });
       }
-      // Electric Roll damages enemies as you dash-roll through them!
-      if (p.hasStormRelic && !p.rollHitEnemy) {
-        if (s.alive && aabb(p, s)) {
-          p.rollHitEnemy = true;
-          damageSentinel(state, 2, p.facing, false, audio);
-          addStyle(state, 70, true);
-          spawnParticles(state, s.x + s.w / 2, s.y + s.h * 0.5, 16, '#8ef7ff', 240);
-        } else {
-          for (const m of state.minions) {
-            if (m.alive && aabb(p, m)) {
-              p.rollHitEnemy = true;
-              damageMinion(state, m, 2, p.facing, audio, { electric: true });
-              addStyle(state, 60, true);
-              spawnParticles(state, m.x + m.w / 2, m.y + m.h * 0.5, 14, '#8ef7ff', 220);
-              break;
-            }
-          }
-        }
+      if (Math.random() < 0.7) {
+        spawnParticles(
+          state,
+          p.x + p.w / 2,
+          p.y + p.h * 0.5,
+          1,
+          p.hasStormRelic ? (Math.random() < 0.5 ? '#8ef7ff' : '#ffffff') : '#fff3c4',
+          105
+        );
       }
     } else {
       const drawSlow = p.bowDraw > 0 && p.grounded ? 0.55 : 1;
@@ -1645,13 +1659,27 @@
       }
 
       const playerInZone = p.x + p.w > m.minX - 40 && p.x < m.maxX + 40 && dy < 95;
+      if (m.turnCd > 0) m.turnCd = Math.max(0, m.turnCd - dt);
       if (m.state === 'idle') {
         if (playerInZone) {
-          m.facing = dx < 0 ? -1 : 1;
+          const desiredFacing = dx < 0 ? -1 : 1;
+          if (m.kind === 'shield' && m.shielded && desiredFacing !== m.facing) {
+            if (!m.turning) {
+              m.turning = true;
+              m.turnCd = 0.48; // Heavy shield takes 0.48s to turn after hero phases behind!
+            } else if (m.turnCd <= 0) {
+              m.facing = desiredFacing;
+              m.turning = false;
+            }
+          } else {
+            m.facing = desiredFacing;
+            m.turning = false;
+            m.turnCd = 0;
+          }
           const speed = m.kind === 'shield' ? 115 : 145;
-          if (dist > 46) m.vx = m.facing * speed;
+          if (dist > 46 && !m.turning) m.vx = m.facing * speed;
           else m.vx *= 0.8;
-          if (dist < 84 && m.timer <= 0) {
+          if (dist < 84 && !m.turning && m.timer <= 0) {
             m.vx = 0;
             m.state = 'windup';
             m.hitPlayer = false;
@@ -2484,13 +2512,13 @@
       if (remove) state.projectiles.splice(i, 1);
     }
 
-    // Room portcullis exit: advance to next room OR final Victory after Room 2!
+    // Room portcullis exit: advance to next room OR Victory (Practice mode ends cleanly after defeating the chosen boss)
     if (state.doorOpen && aabb(p, room.door)) {
-      if (state.roomIndex < ROOMS.length - 1) {
+      if (!state.practice && state.roomIndex < ROOMS.length - 1) {
         advanceToRoom(state, state.roomIndex + 1, audio);
       } else {
         state.status = 'victory';
-        if (state.run) {
+        if (state.run && !state.practice) {
           const rankInfo = computeFinalRank(state.run);
           state.run.finalRank = rankInfo;
           const prevBest = loadBestRecord();
@@ -3361,50 +3389,57 @@
     ctx.arc(cx, p.y + 19, auraRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Compact medieval dodge-roll animation
-    if (p.rollTimer > 0) {
-      const prog = 1 - p.rollTimer / CFG.rollDuration;
+    // Spectral afterimages trailing behind during Paso de Luz / Paso Relámpago
+    for (const af of state.afterimages) {
+      const a = clamp(af.life / af.maxLife, 0, 1);
+      const acx = af.x + p.w / 2;
       ctx.save();
-      ctx.translate(cx, p.y + p.h - 12);
-      ctx.rotate(f * prog * Math.PI * 2);
-
-      ctx.fillStyle = '#1f232c';
+      ctx.globalAlpha = a * 0.42;
+      ctx.fillStyle = af.storm ? '#7ef7ff' : '#ffe8a3';
       ctx.beginPath();
-      ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
+      ctx.ellipse(acx, af.y + p.h * 0.52, 9, 17, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = tier > 0 ? '#b89a5a' : '#586273';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-
-      ctx.fillStyle = '#2d3340';
-      ctx.fillRect(-8, -3, 16, 6);
-      ctx.fillStyle = p.hasStormRelic ? '#8ef7ff' : '#c9b072';
-      ctx.fillRect(-8, -1, 16, 1.8);
+      ctx.beginPath();
+      ctx.arc(acx, af.y + 8, 6.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
+    }
 
-      // Crackling electric lightning cloak wrapping the spinning knight during Electric Roll!
-      if (p.hasStormRelic) {
-        const ry = p.y + p.h - 12;
-        const eg = ctx.createRadialGradient(cx, ry, 4, cx, ry, 28);
-        eg.addColorStop(0, 'rgba(225, 252, 255, 0.85)');
-        eg.addColorStop(0.5, 'rgba(82, 224, 255, 0.55)');
-        eg.addColorStop(1, 'rgba(40, 140, 255, 0)');
-        ctx.fillStyle = eg;
+    // Invulnerable Ethereal Phase-Shift silhouette (Paso de Luz / Paso Relámpago)
+    if (p.rollTimer > 0) {
+      const py = p.y + p.h * 0.5;
+      const isStorm = p.hasStormRelic;
+      const eg = ctx.createRadialGradient(cx, py, 3, cx, py, 30);
+      eg.addColorStop(0, 'rgba(255, 255, 240, 0.92)');
+      eg.addColorStop(0.5, isStorm ? 'rgba(96, 232, 255, 0.55)' : 'rgba(255, 224, 138, 0.48)');
+      eg.addColorStop(1, isStorm ? 'rgba(40, 140, 255, 0)' : 'rgba(255, 180, 60, 0)');
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(cx, py, 30, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Translucent forward-leaning luminous knight phantom + speed streaks
+      ctx.save();
+      ctx.globalAlpha = 0.68;
+      ctx.fillStyle = isStorm ? '#c7fbff' : '#fff4cf';
+      ctx.beginPath();
+      ctx.moveTo(cx + f * 12, p.y + 8);
+      ctx.quadraticCurveTo(cx + f * 4, p.y + 24, cx - f * 18, p.y + p.h - 4);
+      ctx.lineTo(cx - f * 8, p.y + 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx + f * 6, p.y + 9, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isStorm ? '#ffffff' : '#ffe89c';
+      ctx.lineWidth = 2;
+      for (let k = -1; k <= 1; k++) {
         ctx.beginPath();
-        ctx.arc(cx, ry, 28, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.8;
-        for (let k = 0; k < 3; k++) {
-          const a0 = state.time * 22 + k * 2.1;
-          ctx.beginPath();
-          ctx.moveTo(cx + Math.cos(a0) * 14, ry + Math.sin(a0) * 14);
-          ctx.lineTo(cx + Math.cos(a0 + 0.6) * 20, ry + Math.sin(a0 + 0.6) * 20);
-          ctx.lineTo(cx + Math.cos(a0 + 1.2) * 13, ry + Math.sin(a0 + 1.2) * 13);
-          ctx.stroke();
-        }
+        ctx.moveTo(cx - f * 6, py + k * 9);
+        ctx.lineTo(cx - f * (26 + Math.abs(k) * 6), py + k * 9);
+        ctx.stroke();
       }
+      ctx.restore();
     } else {
       const moving = p.grounded && Math.abs(p.vx) > 18;
       const runCycle = moving ? Math.sin(state.time * 18) : 0;
@@ -5506,7 +5541,7 @@
     const items = [
       { key: 'A', label: fireOn ? 'Espada🔥' : 'Espada', ready: p.slashCd <= 0, flash: state.btnFlash.slash, accent: fireOn ? '#ff9d3b' : '#e8eef5' },
       { key: 'S', label: fireOn ? 'Flecha🔥' : 'Flecha', ready: p.bowCd <= 0 && p.bowDraw <= 0, flash: state.btnFlash.bow, accent: fireOn ? '#ff9d3b' : '#e8c98e' },
-      { key: 'D', label: p.hasStormRelic ? 'Rodar⚡' : 'Rodar', ready: p.rollCd <= 0 && (p.grounded || p.canAirRoll), flash: state.btnFlash.dash, accent: p.hasStormRelic ? '#8ef7ff' : '#c9dec2' },
+      { key: 'D', label: p.hasStormRelic ? 'Paso⚡' : 'Paso', ready: p.rollCd <= 0 && (p.grounded || p.canAirRoll), flash: state.btnFlash.dash, accent: p.hasStormRelic ? '#8ef7ff' : '#ffe8a8' },
     ];
     if (p.hasFireRelic) {
       const fireLabel = fireOn
@@ -5589,6 +5624,21 @@
         ctx.font = 'bold 13px ui-monospace, SFMono-Regular, monospace';
         ctx.fillText(`★ RÉCORD PERSONAL: ${formatRunTime(best.bestTime)}  ·  RANGO ${best.bestRank}`, W / 2, H / 2 + 104);
       }
+
+      // Boss Practice Mode selector pills (clickable/tappable or press 1 / 2 / 3)
+      ctx.fillStyle = '#a89a84';
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.fillText('MODO PRÁCTICA DE JEFES (TECLAS 1 · 2 · 3 O CLIC)', W / 2, 424);
+      for (const b of PRACTICE_BTNS) {
+        ctx.fillStyle = 'rgba(20, 16, 15, 0.86)';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = b.accent;
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = b.accent;
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.fillText(b.label, b.x + b.w / 2, b.y + 22);
+      }
       return;
     }
 
@@ -5614,7 +5664,11 @@
     ctx.textAlign = 'left';
     ctx.fillStyle = '#e8d8b0';
     ctx.font = 'bold 13px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(formatRunTime(state.run ? state.run.time : 0), 112, 34);
+    ctx.fillText(
+      formatRunTime(state.run ? state.run.time : 0) + (state.practice ? '  [PRÁCTICA]' : ''),
+      112,
+      34
+    );
 
     ctx.fillStyle = '#b8aa95';
     ctx.font = '11px system-ui, sans-serif';
@@ -5743,7 +5797,7 @@
       ctx.fillText('PAUSA', W / 2, H / 2 - 44);
       ctx.fillStyle = '#d6cab8';
       ctx.font = '14px system-ui, sans-serif';
-      ctx.fillText('Mover: ← →  ·  Saltar: Espacio  ·  Espada: A  ·  Arco: S  ·  Rodar: D  ·  Fuego: E', W / 2, H / 2 - 4);
+      ctx.fillText('Mover: ← →  ·  Saltar: Espacio  ·  Espada: A  ·  Arco: S  ·  Paso de Luz: D  ·  Fuego: E', W / 2, H / 2 - 4);
       ctx.fillStyle = '#e8c47a';
       ctx.font = 'bold 14px system-ui, sans-serif';
       ctx.fillText('Pulsa ESC / P o toca la pantalla para continuar', W / 2, H / 2 + 34);
@@ -5763,7 +5817,7 @@
 
           ctx.fillStyle = '#f5d993';
           ctx.font = 'bold 38px Georgia, serif';
-          ctx.fillText('BASTIÓN CONQUISTADO', W / 2, H / 2 - 92);
+          ctx.fillText(state.practice ? '¡JEFE SUPERADO EN PRÁCTICA!' : 'BASTIÓN CONQUISTADO', W / 2, H / 2 - 92);
 
           // Summary card
           const cw = 430;
@@ -5782,17 +5836,17 @@
 
           ctx.fillStyle = '#d6cab8';
           ctx.font = 'bold 12px system-ui, sans-serif';
-          ctx.fillText(rankInfo.label, W / 2, cy + 72);
+          ctx.fillText(state.practice ? 'MODO PRÁCTICA · NO GUARDA RÉCORD DE CAMPAÑA' : rankInfo.label, W / 2, cy + 72);
 
           ctx.fillStyle = '#f2e6cf';
           ctx.font = 'bold 15px ui-monospace, SFMono-Regular, monospace';
           ctx.fillText(`TIEMPO: ${formatRunTime(run.time)}   ·   GOLPES RECIBIDOS: ${run.hitsTaken}`, W / 2, cy + 106);
 
-          if (run.newRecord) {
+          if (!state.practice && run.newRecord) {
             ctx.fillStyle = '#ffd56b';
             ctx.font = 'bold 13px system-ui, sans-serif';
             ctx.fillText('★ ¡NUEVO RÉCORD PERSONAL GUARDADO!', W / 2, cy + 134);
-          } else if (best) {
+          } else if (!state.practice && best) {
             ctx.fillStyle = '#b5a690';
             ctx.font = '12px ui-monospace, SFMono-Regular, monospace';
             ctx.fillText(`RÉCORD PERSONAL: ${formatRunTime(best.bestTime)} (RANGO ${best.bestRank})`, W / 2, cy + 134);
@@ -5800,18 +5854,39 @@
 
           ctx.fillStyle = '#d6cab8';
           ctx.font = '15px system-ui, sans-serif';
-          ctx.fillText('Pulsa R, Espacio o toca para volver al inicio', W / 2, cy + ch + 34);
+          ctx.fillText(
+            state.practice
+              ? 'Espacio / R: repetir jefe  ·  Esc: menú principal'
+              : 'Pulsa R, Espacio o toca para volver al inicio',
+            W / 2,
+            cy + ch + 34
+          );
         } else {
           ctx.fillStyle = '#e8532c';
           ctx.font = 'bold 38px Georgia, serif';
-          ctx.fillText('HAS CAÍDO EN LAS RUINAS', W / 2, H / 2 - 14);
+          ctx.fillText('HAS CAÍDO EN LAS RUINAS', W / 2, H / 2 - 24);
           ctx.fillStyle = '#d6cab8';
           ctx.font = '16px system-ui, sans-serif';
           ctx.fillText(
-            `Tiempo sobrevivido: ${formatRunTime(state.run ? state.run.time : 0)}  ·  Pulsa R o Espacio para reiniciar`,
+            state.practice
+              ? 'Pulsa R / Espacio para reintentar este jefe  ·  Esc para menú'
+              : `Tiempo sobrevivido: ${formatRunTime(state.run ? state.run.time : 0)}  ·  Pulsa R o Espacio para volver al inicio`,
             W / 2,
-            H / 2 + 24
+            H / 2 + 16
           );
+          ctx.fillStyle = '#a89a84';
+          ctx.font = 'bold 11px system-ui, sans-serif';
+          ctx.fillText('O PRACTICA DIRECTO UN JEFE (1 · 2 · 3 O CLIC)', W / 2, 424);
+          for (const b of PRACTICE_BTNS) {
+            ctx.fillStyle = 'rgba(20, 16, 15, 0.88)';
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+            ctx.strokeStyle = b.accent;
+            ctx.lineWidth = 1.4;
+            ctx.strokeRect(b.x, b.y, b.w, b.h);
+            ctx.fillStyle = b.accent;
+            ctx.font = 'bold 12px system-ui, sans-serif';
+            ctx.fillText(b.label, b.x + b.w / 2, b.y + 22);
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -5891,6 +5966,32 @@
         }
       }
 
+      function startPractice(bossNum) {
+        audio.unlock();
+        clearTouch();
+        state = createPracticeState(bossNum);
+        audio.setMusic(bossNum === 1 ? 'boss1' : 'berserk', true);
+        audio.clash();
+      }
+
+      function hitPracticeButton(e) {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        const gx = ((e.clientX - rect.left) / rect.width) * W;
+        const gy = ((e.clientY - rect.top) / rect.height) * H;
+        for (const b of PRACTICE_BTNS) {
+          if (gx >= b.x && gx <= b.x + b.w && gy >= b.y && gy <= b.y + b.h) return b.boss;
+        }
+        return null;
+      }
+
+      function practiceDigit(code) {
+        if (code === 'Digit1' || code === 'Numpad1') return 1;
+        if (code === 'Digit2' || code === 'Numpad2') return 2;
+        if (code === 'Digit3' || code === 'Numpad3') return 3;
+        return 0;
+      }
+
       function togglePause() {
         if (state.status !== 'playing') return;
         state.paused = !state.paused;
@@ -5913,27 +6014,49 @@
         }
         if (state.paused) return;
         if (state.status === 'title') {
-          if (e.code === 'Space' || e.code === 'Enter') {
+          const pBoss = practiceDigit(e.code);
+          if (pBoss) {
+            startPractice(pBoss);
+          } else if (e.code === 'Space' || e.code === 'Enter') {
             startGame();
           } else {
             audio.setMusic('menu');
           }
           return;
         }
-        if ((state.status === 'defeat' || state.status === 'victory') && (e.code === 'KeyR' || e.code === 'Space' || e.code === 'Enter')) {
-          // Return all the way to the Title Screen (el inicio de todo!)
-          state = createState(0);
-          state.status = 'title';
-          audio.setMusic('menu', true);
+        if (state.status === 'defeat' || state.status === 'victory') {
+          const pBoss = practiceDigit(e.code);
+          if (pBoss && state.status === 'defeat') {
+            startPractice(pBoss);
+            return;
+          }
+          if (e.code === 'Escape' && state.practice) {
+            state = createState(0);
+            state.status = 'title';
+            audio.setMusic('menu', true);
+            return;
+          }
+          if (e.code === 'KeyR' || e.code === 'Space' || e.code === 'Enter') {
+            if (state.practice && state.practiceBoss) {
+              startPractice(state.practiceBoss);
+            } else {
+              state = createState(0);
+              state.status = 'title';
+              audio.setMusic('menu', true);
+            }
+          }
           return;
         }
         if (!keys.has(e.code)) justPressed.add(e.code);
         keys.add(e.code);
         if (e.code === 'KeyR') {
-          // Return all the way to the Title Screen (Room 0, no powers)
-          state = createState(0);
-          state.status = 'title';
-          audio.setMusic('menu', true);
+          if (state.practice && state.practiceBoss) {
+            startPractice(state.practiceBoss);
+          } else {
+            state = createState(0);
+            state.status = 'title';
+            audio.setMusic('menu', true);
+          }
         }
       });
 
@@ -5952,7 +6075,9 @@
       canvas.addEventListener('pointerdown', (e) => {
         audio.unlock();
         if (state.status === 'title') {
-          startGame();
+          const pBoss = hitPracticeButton(e);
+          if (pBoss) startPractice(pBoss);
+          else startGame();
           return;
         }
         if (state.paused && state.status === 'playing') {
@@ -5960,9 +6085,20 @@
           return;
         }
         if (state.status === 'defeat' || state.status === 'victory') {
-          state = createState(0);
-          state.status = 'title';
-          audio.setMusic('menu', true);
+          if (state.status === 'defeat') {
+            const pBoss = hitPracticeButton(e);
+            if (pBoss) {
+              startPractice(pBoss);
+              return;
+            }
+          }
+          if (state.practice && state.practiceBoss) {
+            startPractice(state.practiceBoss);
+          } else {
+            state = createState(0);
+            state.status = 'title';
+            audio.setMusic('menu', true);
+          }
           return;
         }
         if (e.pointerType !== 'touch') {
@@ -6259,6 +6395,6 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { createState, step, ROOM, ROOMS, CFG, FIXED_DT };
+    module.exports = { createState, createPracticeState, step, ROOM, ROOMS, CFG, FIXED_DT };
   }
 })();
