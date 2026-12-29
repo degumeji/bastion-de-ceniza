@@ -26,7 +26,7 @@ jobs:
             echo "BUTLER_API_KEY no configurado: se omitió el despliegue a itch.io."
             exit 0
           fi
-          zip -j build.zip index.html game.js
+          zip -j build.zip index.html game.js bg_castle.jpg bg_storm.jpg
           curl -sSL https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default -o butler.zip
           unzip -q butler.zip -d butler-bin
           chmod +x butler-bin/butler

@@ -5,6 +5,17 @@
   const H = 540;
   const FIXED_DT = 1 / 60;
 
+  // Optional gothic painted backdrops (browser-only; graceful procedural fallback while loading)
+  const BACKDROPS = { castle: null, storm: null };
+  if (typeof Image !== 'undefined') {
+    for (const [key, src] of [['castle', 'bg_castle.jpg'], ['storm', 'bg_storm.jpg']]) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+      BACKDROPS[key] = img;
+    }
+  }
+
   const ROOMS = [
     // Room 0: Antesala del Castillo (short onboarding hall: small lava jump + 2 skeletal guards)
     {
@@ -466,6 +477,7 @@
       roomIndex,
       roomFade: 0.55,
       flashSky: 0,
+      paused: false,
       status: 'playing', // 'title' | 'playing' | 'victory' | 'defeat'
       hitstop: 0,
       shake: 0,
@@ -2120,61 +2132,81 @@
   }
 
   // ---- Dark Gothic Castle & Storm Battlements Renderer ----
+  function drawBackdropImage(ctx, img, state, dimAlpha) {
+    if (!img || !img.complete || !img.naturalWidth) return false;
+    const parallax = -((state.player.x / W) - 0.5) * 28;
+    const drawW = W + 44;
+    const drawH = H + 16;
+    ctx.drawImage(img, -22 + parallax, -8, drawW, drawH);
+    ctx.fillStyle = `rgba(6, 7, 10, ${dimAlpha})`;
+    ctx.fillRect(0, 0, W, H);
+    return true;
+  }
+
   function drawBackground(ctx, state) {
     const room = getRoom(state);
 
     if (room.theme === 'storm') {
       // Stormy midnight sky above the castle battlements
       const flash = state.flashSky;
-      const bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, flash > 0.1 ? '#1e324a' : '#05080f');
-      bg.addColorStop(0.55, flash > 0.1 ? '#29405c' : '#0c1320');
-      bg.addColorStop(1, '#070a12');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
+      const hasArt = drawBackdropImage(ctx, BACKDROPS.storm, state, flash > 0.1 ? 0.14 : 0.28);
+      if (!hasArt) {
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, flash > 0.1 ? '#1e324a' : '#05080f');
+        bg.addColorStop(0.55, flash > 0.1 ? '#29405c' : '#0c1320');
+        bg.addColorStop(1, '#070a12');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
 
-      // Brooding storm clouds drifting across the sky
-      ctx.fillStyle = `rgba(22, 34, 52, ${0.55 + flash * 0.4})`;
-      for (let i = 0; i < 6; i++) {
-        const cx = ((i * 195 + state.time * 14) % (W + 220)) - 110;
-        const cy = 62 + (i % 3) * 34;
+        // Distant jagged dark-castle spires & gothic cathedral skyline silhouetted behind battlements
+        ctx.fillStyle = '#070a10';
         ctx.beginPath();
-        ctx.ellipse(cx, cy, 120, 34, 0, 0, Math.PI * 2);
+        ctx.moveTo(0, 390);
+        ctx.lineTo(0, 235); ctx.lineTo(52, 235); ctx.lineTo(74, 150); ctx.lineTo(96, 235);
+        ctx.lineTo(190, 235); ctx.lineTo(220, 125); ctx.lineTo(250, 235);
+        ctx.lineTo(410, 255); ctx.lineTo(445, 165); ctx.lineTo(480, 255);
+        ctx.lineTo(650, 240); ctx.lineTo(690, 130); ctx.lineTo(730, 240);
+        ctx.lineTo(860, 250); ctx.lineTo(960, 220); ctx.lineTo(960, 390);
+        ctx.closePath();
         ctx.fill();
       }
 
-      // Distant jagged dark-castle spires & gothic cathedral skyline silhouetted behind battlements
-      ctx.fillStyle = '#070a10';
-      ctx.beginPath();
-      ctx.moveTo(0, 390);
-      ctx.lineTo(0, 235); ctx.lineTo(52, 235); ctx.lineTo(74, 150); ctx.lineTo(96, 235);
-      ctx.lineTo(190, 235); ctx.lineTo(220, 125); ctx.lineTo(250, 235);
-      ctx.lineTo(410, 255); ctx.lineTo(445, 165); ctx.lineTo(480, 255);
-      ctx.lineTo(650, 240); ctx.lineTo(690, 130); ctx.lineTo(730, 240);
-      ctx.lineTo(860, 250); ctx.lineTo(960, 220); ctx.lineTo(960, 390);
-      ctx.closePath();
-      ctx.fill();
+      // Drifting storm mist layers across the rooftop
+      ctx.fillStyle = `rgba(28, 44, 68, ${hasArt ? 0.18 + flash * 0.18 : 0.5 + flash * 0.35})`;
+      for (let i = 0; i < 6; i++) {
+        const cx = ((i * 195 + state.time * 18) % (W + 240)) - 120;
+        const cy = (hasArt ? 280 : 62) + (i % 3) * 36;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 145, 34, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Low gothic battlement crenellations (almenas) behind the rooftop walkway
-      ctx.fillStyle = '#121721';
-      ctx.fillRect(0, 346, W, 44);
+      const parapetGrad = ctx.createLinearGradient(0, 324, 0, 392);
+      parapetGrad.addColorStop(0, '#182130');
+      parapetGrad.addColorStop(1, '#0b1018');
+      ctx.fillStyle = parapetGrad;
+      ctx.fillRect(0, 348, W, 44);
       for (let bx = 12; bx < W; bx += 72) {
+        ctx.fillStyle = '#182130';
         ctx.fillRect(bx, 324, 38, 26);
-        ctx.strokeStyle = '#253145';
+        ctx.fillStyle = 'rgba(130, 200, 245, 0.16)';
+        ctx.fillRect(bx + 1, 324, 36, 2.5);
+        ctx.strokeStyle = '#090d14';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(bx, 324, 38, 26);
       }
 
-      // Flickering storm-braziers on the rooftop
+      // Flickering storm-braziers on the rooftop with wider atmospheric light bloom
       for (const tc of room.torches) {
-        const flick = Math.sin(state.time * 18 + tc.x) * 3;
-        const glow = ctx.createRadialGradient(tc.x, tc.y, 2, tc.x, tc.y, 72 + flick);
-        glow.addColorStop(0, 'rgba(130, 225, 255, 0.34)');
-        glow.addColorStop(0.5, 'rgba(70, 145, 215, 0.12)');
+        const flick = Math.sin(state.time * 18 + tc.x) * 3.5;
+        const glow = ctx.createRadialGradient(tc.x, tc.y, 2, tc.x, tc.y, 118 + flick);
+        glow.addColorStop(0, 'rgba(145, 235, 255, 0.42)');
+        glow.addColorStop(0.45, 'rgba(70, 145, 215, 0.16)');
         glow.addColorStop(1, 'rgba(40, 90, 160, 0)');
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(tc.x, tc.y, 76, 0, Math.PI * 2);
+        ctx.arc(tc.x, tc.y, 122, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#26303d';
         ctx.fillRect(tc.x - 4, tc.y + 6, 8, 18);
@@ -2182,15 +2214,19 @@
         ctx.beginPath();
         ctx.arc(tc.x, tc.y, 5 + flick * 0.25, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(tc.x, tc.y - 1, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // Driving diagonal rain streaks
-      ctx.strokeStyle = 'rgba(170, 210, 245, 0.28)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(175, 218, 252, 0.34)';
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
       for (const r of state.rain) {
         ctx.moveTo(r.x, r.y);
-        ctx.lineTo(r.x - 5, r.y + r.len);
+        ctx.lineTo(r.x - 6, r.y + r.len);
       }
       ctx.stroke();
 
@@ -2201,117 +2237,87 @@
       return;
     }
 
-    // Deep nocturnal castle void (Rooms 0 & 1)
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#050609');
-    bg.addColorStop(0.55, '#0b0c10');
-    bg.addColorStop(1, '#090707');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    // Deep nocturnal gothic castle hall (Rooms 0 & 1)
+    const hasArt = drawBackdropImage(ctx, BACKDROPS.castle, state, 0.36);
+    if (!hasArt) {
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#050609');
+      bg.addColorStop(0.55, '#0b0c10');
+      bg.addColorStop(1, '#090707');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
 
-    // Subtle dark castle stone ashlar wall masonry in back
-    ctx.strokeStyle = 'rgba(255, 240, 220, 0.03)';
-    ctx.lineWidth = 1;
-    for (let row = 0; row < 12; row++) {
-      const y = row * 34;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-      const offset = (row % 2) * 32;
-      for (let x = offset; x < W; x += 64) {
+      // Distant gothic cathedral arches & ribbed ceiling vaults
+      ctx.fillStyle = '#08090c';
+      for (let i = 0; i < 4; i++) {
+        const ax = 95 + i * 220;
         ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y + 34);
+        ctx.moveTo(ax, 395);
+        ctx.lineTo(ax, 130);
+        ctx.quadraticCurveTo(ax + 75, 22, ax + 150, 130);
+        ctx.lineTo(ax + 150, 395);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#14161c';
+        ctx.lineWidth = 3;
         ctx.stroke();
       }
-    }
 
-    // Distant gothic cathedral arches & ribbed ceiling vaults
-    ctx.fillStyle = '#08090c';
-    for (let i = 0; i < 4; i++) {
-      const ax = 95 + i * 220;
-      ctx.beginPath();
-      ctx.moveTo(ax, 395);
-      ctx.lineTo(ax, 130);
-      ctx.quadraticCurveTo(ax + 75, 22, ax + 150, 130);
-      ctx.lineTo(ax + 150, 395);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#14161c';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    }
-
-    // Tall ruined gothic lancet windows showing dark moonlit sky & distant castle spires
-    const windows = [{ x: 105, y: 66, w: 72, h: 205 }, { x: 250, y: 104, w: 56, h: 160 }];
-    for (let idx = 0; idx < windows.length; idx++) {
-      const win = windows[idx];
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(win.x, win.y + win.h);
-      ctx.lineTo(win.x, win.y + 44);
-      ctx.quadraticCurveTo(win.x + win.w / 2, win.y - 18, win.x + win.w, win.y + 44);
-      ctx.lineTo(win.x + win.w, win.y + win.h);
-      ctx.closePath();
-      ctx.clip();
-
-      const sky = ctx.createLinearGradient(win.x, win.y, win.x, win.y + win.h);
-      sky.addColorStop(0, '#131b26');
-      sky.addColorStop(1, '#1e2733');
-      ctx.fillStyle = sky;
-      ctx.fillRect(win.x, win.y - 10, win.w, win.h + 10);
-
-      // Pale haunted moon in left window + distant castle spire silhouettes
-      if (idx === 0) {
-        ctx.fillStyle = 'rgba(225, 232, 238, 0.72)';
+      // Tall ruined gothic lancet windows showing dark moonlit sky
+      const windows = [{ x: 105, y: 66, w: 72, h: 205 }, { x: 250, y: 104, w: 56, h: 160 }];
+      for (let idx = 0; idx < windows.length; idx++) {
+        const win = windows[idx];
+        ctx.save();
         ctx.beginPath();
-        ctx.arc(win.x + 44, win.y + 58, 15, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(win.x, win.y + win.h);
+        ctx.lineTo(win.x, win.y + 44);
+        ctx.quadraticCurveTo(win.x + win.w / 2, win.y - 18, win.x + win.w, win.y + 44);
+        ctx.lineTo(win.x + win.w, win.y + win.h);
+        ctx.closePath();
+        ctx.clip();
+        const sky = ctx.createLinearGradient(win.x, win.y, win.x, win.y + win.h);
+        sky.addColorStop(0, '#131b26');
+        sky.addColorStop(1, '#1e2733');
+        ctx.fillStyle = sky;
+        ctx.fillRect(win.x, win.y - 10, win.w, win.h + 10);
+        if (idx === 0) {
+          ctx.fillStyle = 'rgba(225, 232, 238, 0.72)';
+          ctx.beginPath();
+          ctx.arc(win.x + 44, win.y + 58, 15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
-      ctx.fillStyle = '#0a0d12';
-      ctx.beginPath();
-      ctx.moveTo(win.x, win.y + win.h);
-      ctx.lineTo(win.x + 12, win.y + win.h - 68);
-      ctx.lineTo(win.x + 18, win.y + win.h - 95);
-      ctx.lineTo(win.x + 25, win.y + win.h - 68);
-      ctx.lineTo(win.x + 42, win.y + win.h - 54);
-      ctx.lineTo(win.x + 54, win.y + win.h - 86);
-      ctx.lineTo(win.x + 62, win.y + win.h - 54);
-      ctx.lineTo(win.x + win.w, win.y + win.h - 42);
-      ctx.lineTo(win.x + win.w, win.y + win.h);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    }
 
-      // Heavy iron window mullions
-      ctx.strokeStyle = '#0d0e12';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(win.x + win.w / 2, win.y + 6);
-      ctx.lineTo(win.x + win.w / 2, win.y + win.h);
-      ctx.moveTo(win.x, win.y + win.h * 0.52);
-      ctx.lineTo(win.x + win.w, win.y + win.h * 0.52);
-      ctx.stroke();
-
-      // Dim cold moonlight shafts cutting diagonally through the dark hall
-      const beam = ctx.createLinearGradient(win.x, win.y, win.x + 210, win.y + 300);
-      beam.addColorStop(0, 'rgba(175, 198, 218, 0.1)');
-      beam.addColorStop(1, 'rgba(175, 198, 218, 0)');
+    // Soft volumetric moonlight shafts cutting diagonally through the castle mist
+    for (const sx of [120, 290, 690]) {
+      const beam = ctx.createLinearGradient(sx, 20, sx + 185, 395);
+      beam.addColorStop(0, 'rgba(182, 208, 232, 0.08)');
+      beam.addColorStop(1, 'rgba(182, 208, 232, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(win.x + 8, win.y + 40);
-      ctx.lineTo(win.x + win.w - 4, win.y + 20);
-      ctx.lineTo(win.x + win.w + 210, 410);
-      ctx.lineTo(win.x + 110, 410);
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx + 68, 0);
+      ctx.lineTo(sx + 230, 395);
+      ctx.lineTo(sx + 120, 395);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Hanging rusted dungeon chains from high ceiling
-    ctx.strokeStyle = '#1e1c1b';
-    ctx.lineWidth = 2.5;
-    for (const ch of [{ x: 355, h: 155 }, { x: 465, h: 195 }, { x: 525, h: 120 }, { x: 760, h: 145 }]) {
+    // Drifting low castle fog bands for depth separation between backdrop and combat
+    ctx.fillStyle = 'rgba(26, 22, 24, 0.24)';
+    for (let i = 0; i < 5; i++) {
+      const fx = ((i * 230 + state.time * 10) % (W + 260)) - 130;
+      ctx.beginPath();
+      ctx.ellipse(fx, 358 + (i % 2) * 18, 160, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Hanging rusted dungeon chains swaying gently from high ceiling
+    ctx.strokeStyle = 'rgba(28, 24, 23, 0.9)';
+    ctx.lineWidth = 2.4;
+    for (const ch of [{ x: 355, h: 145 }, { x: 465, h: 185 }, { x: 760, h: 135 }]) {
       const sway = Math.sin(state.time * 1.4 + ch.x) * 3;
       ctx.beginPath();
       ctx.moveTo(ch.x, 0);
@@ -2322,71 +2328,46 @@
       }
     }
 
-    // Massive weathered gothic stone pillar + tattered crimson/gold war banner
-    ctx.fillStyle = '#141313';
-    ctx.fillRect(585, 0, 48, 390);
-    ctx.fillStyle = '#1c1a19';
-    ctx.fillRect(579, 366, 60, 24);
-    ctx.strokeStyle = '#262321';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(585, 0, 48, 390);
-
-    ctx.fillStyle = '#3d1312';
-    ctx.beginPath();
-    ctx.moveTo(668, 86);
-    ctx.lineTo(706, 86);
-    ctx.lineTo(706, 202);
-    ctx.lineTo(687, 184);
-    ctx.lineTo(668, 210);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#8c6d35';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(687, 108);
-    ctx.lineTo(687, 160);
-    ctx.moveTo(676, 132);
-    ctx.lineTo(698, 132);
-    ctx.stroke();
-
-    // Flickering medieval iron wall sconces
+    // Flickering medieval iron wall sconces with rich dynamic amber glow
     for (const tc of room.torches) {
-      const flick = Math.sin(state.time * 16 + tc.x) * 3;
-      const glow = ctx.createRadialGradient(tc.x, tc.y, 2, tc.x, tc.y, 76 + flick);
-      glow.addColorStop(0, 'rgba(255, 158, 48, 0.36)');
-      glow.addColorStop(0.45, 'rgba(235, 86, 18, 0.11)');
+      const flick = Math.sin(state.time * 16 + tc.x) * 4;
+      const glow = ctx.createRadialGradient(tc.x, tc.y, 2, tc.x, tc.y, 118 + flick);
+      glow.addColorStop(0, 'rgba(255, 168, 62, 0.44)');
+      glow.addColorStop(0.4, 'rgba(235, 90, 20, 0.16)');
       glow.addColorStop(1, 'rgba(200, 60, 10, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(tc.x, tc.y, 80, 0, Math.PI * 2);
+      ctx.arc(tc.x, tc.y, 124, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#26221f';
       ctx.fillRect(tc.x - 4, tc.y + 6, 8, 18);
       ctx.fillStyle = '#ff9829';
       ctx.beginPath();
-      ctx.arc(tc.x, tc.y, 5 + flick * 0.25, 0, Math.PI * 2);
+      ctx.arc(tc.x, tc.y, 5.2 + flick * 0.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff0a8';
       ctx.beginPath();
-      ctx.arc(tc.x, tc.y - 1, 2.2, 0, Math.PI * 2);
+      ctx.arc(tc.x, tc.y - 1, 2.3, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Fiery chasm glow rising from the dungeon abyss below the lava
     if (room.lava) {
-      const chasm = ctx.createLinearGradient(0, 385, 0, 540);
+      const lavaPulse = 0.85 + Math.sin(state.time * 5.2) * 0.15;
+      const chasm = ctx.createLinearGradient(0, 325, 0, 540);
       chasm.addColorStop(0, 'rgba(255, 80, 20, 0)');
-      chasm.addColorStop(1, 'rgba(175, 45, 12, 0.34)');
+      chasm.addColorStop(0.65, `rgba(215, 62, 14, ${0.24 * lavaPulse})`);
+      chasm.addColorStop(1, `rgba(255, 92, 18, ${0.44 * lavaPulse})`);
       ctx.fillStyle = chasm;
-      ctx.fillRect(room.lava.x - 5, 385, room.lava.w + 10, 155);
+      ctx.fillRect(room.lava.x - 28, 325, room.lava.w + 56, 215);
     }
 
-    // Floating ash & embers
+    // Floating ash & glowing embers
     for (const e of state.embers) {
       ctx.fillStyle = e.warm
-        ? `rgba(255, 142, 52, ${e.a + 0.18})`
-        : `rgba(185, 180, 172, ${e.a * 0.85})`;
+        ? `rgba(255, 152, 58, ${e.a + 0.24})`
+        : `rgba(192, 186, 178, ${e.a * 0.85})`;
       ctx.beginPath();
       ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
       ctx.fill();
@@ -2457,21 +2438,44 @@
         }
 
         // Overhanging weathered stone bridge capstones (flagstones) along walkable surface
+        const isStormRoom = room.theme === 'storm';
         for (let cx = s.x; cx < s.x + s.w; cx += 42) {
           const cw = Math.min(40, s.x + s.w - cx);
           const chip = (cx * 3) % 5;
-          ctx.fillStyle = chip % 2 === 0 ? '#3e3a34' : '#35312c';
-          ctx.fillRect(cx, s.y, cw, 11);
-          ctx.fillStyle = '#5c554c';
+          ctx.fillStyle = isStormRoom
+            ? (chip % 2 === 0 ? '#323c4a' : '#29323f')
+            : (chip % 2 === 0 ? '#413b35' : '#36312b');
+          ctx.fillRect(cx, s.y, cw, 12);
+          ctx.fillStyle = isStormRoom ? 'rgba(145, 205, 245, 0.42)' : '#695f53';
           ctx.fillRect(cx + 1, s.y, cw - 2, 3);
-          ctx.strokeStyle = '#12100f';
+          ctx.strokeStyle = '#100e0d';
           ctx.lineWidth = 1.5;
-          ctx.strokeRect(cx, s.y, cw, 11);
+          ctx.strokeRect(cx, s.y, cw, 12);
           // Occasional dark moss & hanging root wisps under the lip
           if ((cx / 42) % 3 === 1) {
-            ctx.fillStyle = '#253322';
+            ctx.fillStyle = isStormRoom ? '#1c2e2e' : '#253522';
             ctx.fillRect(cx + 6, s.y + 1, 16, 4);
             ctx.fillRect(cx + 10, s.y + 5, 6, 8);
+          }
+        }
+
+        // Dynamic warm lava rim-reflection along stone walls facing the molten pit
+        if (room.lava) {
+          const lv = room.lava;
+          const glowA = 0.28 + Math.sin(state.time * 5.2) * 0.08;
+          if (Math.abs((s.x + s.w) - lv.x) <= 2) {
+            const rim = ctx.createLinearGradient(s.x + s.w - 34, 0, s.x + s.w, 0);
+            rim.addColorStop(0, 'rgba(255, 92, 20, 0)');
+            rim.addColorStop(1, `rgba(255, 118, 32, ${glowA})`);
+            ctx.fillStyle = rim;
+            ctx.fillRect(s.x + s.w - 34, s.y, 34, s.h);
+          }
+          if (Math.abs(s.x - (lv.x + lv.w)) <= 2) {
+            const rim = ctx.createLinearGradient(s.x, 0, s.x + 34, 0);
+            rim.addColorStop(0, `rgba(255, 118, 32, ${glowA})`);
+            rim.addColorStop(1, 'rgba(255, 92, 20, 0)');
+            ctx.fillStyle = rim;
+            ctx.fillRect(s.x, s.y, 34, s.h);
           }
         }
 
@@ -5016,6 +5020,21 @@
       ctx.fillRect(0, 0, W, H);
     }
 
+    if (state.paused && state.status === 'playing') {
+      ctx.fillStyle = 'rgba(8, 7, 7, 0.72)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f3dfa8';
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.fillText('PAUSA', W / 2, H / 2 - 44);
+      ctx.fillStyle = '#d6cab8';
+      ctx.font = '14px system-ui, sans-serif';
+      ctx.fillText('Mover: ← →  ·  Saltar: Espacio  ·  Espada: A  ·  Arco: S  ·  Rodar: D  ·  Fuego: E', W / 2, H / 2 - 4);
+      ctx.fillStyle = '#e8c47a';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.fillText('Pulsa ESC / P o toca la pantalla para continuar', W / 2, H / 2 + 34);
+    }
+
     if (state.status !== 'playing') {
       const fade = state.status === 'defeat' ? clamp((state.defeatTimer - 0.55) / 0.75, 0, 1) : 1;
       if (fade > 0) {
@@ -5113,6 +5132,15 @@
         }
       }
 
+      function togglePause() {
+        if (state.status !== 'playing') return;
+        state.paused = !state.paused;
+        keys.clear();
+        justPressed.clear();
+        justReleased.clear();
+        clearTouch();
+      }
+
       window.addEventListener('keydown', (e) => {
         audio.unlock();
         if (PREVENT.has(e.code)) e.preventDefault();
@@ -5120,6 +5148,11 @@
           audio.toggleMute();
           return;
         }
+        if ((e.code === 'Escape' || e.code === 'KeyP') && state.status === 'playing') {
+          togglePause();
+          return;
+        }
+        if (state.paused) return;
         if (state.status === 'title') {
           if (e.code === 'Space' || e.code === 'Enter') {
             startGame();
@@ -5161,6 +5194,10 @@
         audio.unlock();
         if (state.status === 'title') {
           startGame();
+          return;
+        }
+        if (state.paused && state.status === 'playing') {
+          togglePause();
           return;
         }
         if (state.status === 'defeat' || state.status === 'victory') {
@@ -5304,6 +5341,14 @@
             audio.toggleMute();
             return;
           }
+          if (code === 'KeyP') {
+            togglePause();
+            return;
+          }
+          if (state.paused) {
+            togglePause();
+            return;
+          }
           if (code === 'KeyR') {
             clearTouch();
             state = createState(0);
@@ -5394,6 +5439,8 @@
         const jumpPressed = edge('jump', jumpDown);
         if (state.status === 'title' && (startPressed || jumpPressed)) {
           startGame();
+        } else if (state.status === 'playing' && startPressed) {
+          togglePause();
         } else if ((state.status === 'defeat' || state.status === 'victory') && (startPressed || jumpPressed)) {
           state = createState(0);
           state.status = 'title';
@@ -5423,19 +5470,21 @@
 
         while (acc >= FIXED_DT) {
           const pad = readGamepad();
-          const input = {
-            left: has(['ArrowLeft']) || !!(pad && pad.left),
-            right: has(['ArrowRight']) || !!(pad && pad.right),
-            up: has(['ArrowUp']) || !!(pad && pad.up),
-            down: has(['ArrowDown']) || !!(pad && pad.down),
-            jumpPressed: pressed(['Space']) || !!(pad && pad.jumpPressed),
-            jumpReleased: released(['Space']) || !!(pad && pad.jumpReleased),
-            slashPressed: pressed(['KeyA', 'MouseLeft']) || !!(pad && pad.slashPressed),
-            bowPressed: pressed(['KeyS', 'MouseRight']) || !!(pad && pad.bowPressed),
-            dashPressed: pressed(['KeyD']) || !!(pad && pad.dashPressed),
-            firePressed: pressed(['KeyE']) || !!(pad && pad.firePressed),
-          };
-          step(state, input, FIXED_DT, audio);
+          if (!state.paused) {
+            const input = {
+              left: has(['ArrowLeft']) || !!(pad && pad.left),
+              right: has(['ArrowRight']) || !!(pad && pad.right),
+              up: has(['ArrowUp']) || !!(pad && pad.up),
+              down: has(['ArrowDown']) || !!(pad && pad.down),
+              jumpPressed: pressed(['Space']) || !!(pad && pad.jumpPressed),
+              jumpReleased: released(['Space']) || !!(pad && pad.jumpReleased),
+              slashPressed: pressed(['KeyA', 'MouseLeft']) || !!(pad && pad.slashPressed),
+              bowPressed: pressed(['KeyS', 'MouseRight']) || !!(pad && pad.bowPressed),
+              dashPressed: pressed(['KeyD']) || !!(pad && pad.dashPressed),
+              firePressed: pressed(['KeyE']) || !!(pad && pad.firePressed),
+            };
+            step(state, input, FIXED_DT, audio);
+          }
           justPressed.clear();
           justReleased.clear();
           acc -= FIXED_DT;
