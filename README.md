@@ -22,10 +22,12 @@ Compatible con **PC (teclado/ratón)**, **mando Xbox / PlayStation** y **teléfo
 | Poder de Fuego | `E` | `LB` / `RT` | Botón **FUEGO** (al desbloquear) |
 | Silenciar / Reiniciar | `M` / `R` | `Start` / `A` (fin) | Botones superiores |
 
-## Salas y jefes
+## Salas y jefes (5 salas)
 1. **Antesala del Castillo:** toma la Espada Sagrada para forjar tu armadura y sobrevive a las oleadas de guardias sobre el foso de lava.
 2. **Salón de Ceniza:** derrota al *Caballero de las Cenizas* (2 fases con transformación Berserker) para ganar el **Poder de Fuego** y **Armadura Nivel 2**.
 3. **Almenas de la Tormenta:** sube las escaleras y enfrenta al *Señor del Rayo* (**revive 3 veces**; en su última fase entra en Colapso Final: pega doble y más rápido, pero cae más rápido) para ganar el **Poder del Rayo** y **Armadura Nivel 3**.
+4. **Catacumbas de Obsidiana:** doble foso de lava, **Arqueros Esqueléticos** en altura y **Caballeros con Escudo** (rompe su escudo usando tu **Rodada Eléctrica `D`** o **Fuego `E`**).
+5. **Santuario del Eclipse:** derrota al *Soberano del Vacío* (teletransporte sombrío, cuchillas del eclipse y fase Berserker alada) para forjar la **Armadura Divina Nivel 4** y conquistar el Bastión.
 
 ## Pruebas
 ```bash

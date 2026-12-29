@@ -108,11 +108,58 @@
       door: { x: 892, y: 266, w: 46, h: 124 },
       torches: [{ x: 204, y: 256 }, { x: 836, y: 256 }],
     },
+    // Room 3: Catacumbas de Obsidiana (multi-tier lava gauntlet with Shield Knights & Elevated Archers!)
+    {
+      name: 'CATACUMBAS DE OBSIDIANA',
+      theme: 'catacombs',
+      bossKind: null,
+      solids: [
+        { x: 0, y: 390, w: 235, h: 150, kind: 'stone' },
+        { x: 235, y: 472, w: 120, h: 68, kind: 'pit' },
+        { x: 355, y: 390, w: 220, h: 150, kind: 'stone' },
+        { x: 575, y: 472, w: 115, h: 68, kind: 'pit' },
+        { x: 690, y: 390, w: 270, h: 150, kind: 'stone' },
+        { x: 255, y: 288, w: 120, h: 18, kind: 'ledge' },
+        { x: 615, y: 268, w: 130, h: 18, kind: 'ledge' },
+        { x: -24, y: 0, w: 24, h: H, kind: 'wall' },
+        { x: W, y: 0, w: 24, h: H, kind: 'wall' },
+        { x: 0, y: -24, w: W, h: 24, kind: 'wall' },
+      ],
+      lava: { x: 235, y: 448, w: 120, h: 92 },
+      lavas: [
+        { x: 235, y: 448, w: 120, h: 92 },
+        { x: 575, y: 448, w: 115, h: 92 },
+      ],
+      door: { x: 892, y: 266, w: 46, h: 124 },
+      torches: [{ x: 76, y: 248 }, { x: 465, y: 248 }, { x: 816, y: 248 }],
+    },
+    // Room 4: Santuario del Eclipse (Boss 3 — Soberano del Vacío: teleporting shadow blade sovereign!)
+    {
+      name: 'SANTUARIO DEL ECLIPSE',
+      theme: 'eclipse',
+      bossKind: 'void',
+      solids: [
+        { x: 0, y: 390, w: 960, h: 150, kind: 'stone' },
+        { x: 125, y: 288, w: 125, h: 18, kind: 'ledge' },
+        { x: 705, y: 288, w: 125, h: 18, kind: 'ledge' },
+        { x: -24, y: 0, w: 24, h: H, kind: 'wall' },
+        { x: W, y: 0, w: 24, h: H, kind: 'wall' },
+        { x: 0, y: -24, w: W, h: 24, kind: 'wall' },
+      ],
+      lava: null,
+      door: { x: 892, y: 266, w: 46, h: 124 },
+      torches: [{ x: 120, y: 244 }, { x: 480, y: 236 }, { x: 840, y: 244 }],
+    },
   ];
   const ROOM = ROOMS[1];
 
   function getRoom(state) {
     return ROOMS[state.roomIndex] || ROOMS[1];
+  }
+
+  function getLavas(room) {
+    if (room.lavas) return room.lavas;
+    return room.lava ? [room.lava] : [];
   }
 
   const CFG = {
@@ -460,17 +507,26 @@
     };
   }
 
-  function makeMinion(x, dir = -1) {
+  function makeMinion(x, dir = -1, kind = 'guard', opts = null) {
+    const isShield = kind === 'shield';
+    const isArcher = kind === 'archer';
+    const y = opts && typeof opts.y === 'number' ? opts.y : 342;
+    const minX = opts && typeof opts.minX === 'number' ? opts.minX : 456;
+    const maxX = opts && typeof opts.maxX === 'number' ? opts.maxX : 855;
+    const maxHp = isShield ? 9 : isArcher ? 5 : 6;
     return {
       alive: true,
-      x, y: 342, w: 28, h: 48,
+      kind, // 'guard' | 'shield' | 'archer'
+      shielded: isShield,
+      x, y, w: isShield ? 32 : 28, h: 48,
       vx: 0, vy: 0,
       facing: dir,
       patrolDir: dir,
+      minX, maxX,
       grounded: true,
-      hp: 6, maxHp: 6,
+      hp: maxHp, maxHp,
       state: 'idle', // 'idle' | 'windup' | 'attack' | 'recover'
-      timer: 0.45,
+      timer: isArcher ? 0.9 : 0.45,
       flash: 0,
       hitPlayer: false,
     };
@@ -501,9 +557,21 @@
     }
 
     const isStorm = room.bossKind === 'storm';
+    const isVoid = room.bossKind === 'void';
     const hasBoss = room.bossKind !== null;
     const startX = roomIndex === 2 ? 32 : roomIndex === 1 ? 190 : 48;
     const startY = roomIndex === 2 ? 404 : 350;
+
+    const initialMinions = roomIndex === 0
+      ? [makeMinion(565, -1, 'guard'), makeMinion(775, 1, 'guard')]
+      : roomIndex === 3
+        ? [
+            makeMinion(455, -1, 'shield', { minX: 365, maxX: 540 }),
+            makeMinion(295, -1, 'archer', { y: 240, minX: 260, maxX: 345 }),
+            makeMinion(660, -1, 'archer', { y: 220, minX: 620, maxX: 715 }),
+            makeMinion(770, -1, 'shield', { minX: 700, maxX: 855 }),
+          ]
+        : [];
 
     return {
       time: 0,
@@ -518,15 +586,23 @@
       doorOpen: false,
       doorOpenAmt: 0,
       swordPickup: { active: roomIndex === 0, x: 192, y: 350, w: 28, h: 40 },
-      relic: { active: false, descending: false, kind: isStorm ? 'storm' : 'fire', x: 0, y: 0, targetY: 354, w: 26, h: 26 },
+      relic: { active: false, descending: false, kind: isVoid ? 'eclipse' : isStorm ? 'storm' : 'fire', x: 0, y: 0, targetY: 354, w: 26, h: 26 },
       soul: { active: false, x: 0, y: 0, t: 0 },
       debris: [],
       shockwaves: [], // expanding visual AOE rings on Berserker explosions
       strikes: [],    // Room 2 sky lightning strikes
-      minions: roomIndex === 0 ? [makeMinion(565, -1), makeMinion(775, 1)] : [],
-      minionQueue: roomIndex === 0 ? 3 : 0, // 3 extra reinforcements spawn periodically (5 guards total!)
+      minions: initialMinions,
+      minionQueue: roomIndex === 0 ? 3 : roomIndex === 3 ? 1 : 0,
       minionSpawnTimer: 2.7,
-      notice: { text: roomIndex === 0 ? 'TOMA LA ESPADA SAGRADA PARA FORJAR TU ARMADURA' : room.name, color: isStorm ? '#9be8ff' : '#f5de9e', timer: 1.9 },
+      notice: {
+        text: roomIndex === 0
+          ? 'TOMA LA ESPADA SAGRADA PARA FORJAR TU ARMADURA'
+          : roomIndex === 3
+            ? 'CATACUMBAS · ROMPE ESCUDOS CON RODAR⚡ (D) O FUEGO (E)'
+            : room.name,
+        color: isVoid ? '#e39bff' : isStorm ? '#9be8ff' : '#f5de9e',
+        timer: 2.1,
+      },
       style: { hits: 0, score: 0, timer: 0, pop: 0 },
       run: carry && carry.run
         ? { ...carry.run }
@@ -572,18 +648,18 @@
       },
       sentinel: {
         alive: hasBoss,
-        kind: room.bossKind || 'ash', // 'ash' | 'storm'
+        kind: room.bossKind || 'ash', // 'ash' | 'storm' | 'void'
         phase: 1,
         berserk: false,
-        x: isStorm ? 710 : 700,
-        y: isStorm ? 286 : 288,
-        w: isStorm ? 64 : 62,
-        h: isStorm ? 104 : 102,
+        x: isVoid ? 715 : isStorm ? 710 : 700,
+        y: isVoid ? 284 : isStorm ? 286 : 288,
+        w: isVoid ? 64 : isStorm ? 64 : 62,
+        h: isVoid ? 106 : isStorm ? 104 : 102,
         vx: 0, vy: 0,
         facing: -1,
         grounded: true,
-        hp: isStorm ? 20 : 22,
-        maxHp: isStorm ? 20 : 22,
+        hp: isVoid ? 26 : isStorm ? 20 : 22,
+        maxHp: isVoid ? 26 : isStorm ? 20 : 22,
         damageStage: 0,
         state: 'idle',
         attackType: 'combo',
@@ -592,6 +668,8 @@
         comboStep: 0,
         leapCount: 0,
         airborne: false,
+        blinkTargetX: 0,
+        blinkHidden: false,
         eyesLit: false,
         tauntTime: 0,
         flash: 0,
@@ -617,7 +695,7 @@
     Object.assign(state, next);
     if (audio) {
       if (nextIndex === 1) audio.setMusic('boss1', true);
-      else if (nextIndex === 2) audio.setMusic('berserk', true);
+      else if (nextIndex === 2 || nextIndex === 4) audio.setMusic('berserk', true);
       else audio.setMusic('none');
       audio.clash();
     }
@@ -765,8 +843,27 @@
     return true;
   }
 
-  function damageMinion(state, m, amount, knockDir, audio) {
+  function damageMinion(state, m, amount, knockDir, audio, opts = null) {
     if (!m.alive) return false;
+    // Shield Knight blocks normal frontal hits; Electric Roll, Fire, or Backstab shatters the shield!
+    if (m.shielded) {
+      const breaksShield = !!(opts && (opts.electric || opts.fire)) || (knockDir === m.facing);
+      if (!breaksShield) {
+        m.vx = knockDir * 60;
+        state.shake = 2.5;
+        if (audio) audio.clash();
+        spawnParticles(state, m.x + (m.facing > 0 ? m.w : 0), m.y + 22, 10, '#c8d4e3', 190);
+        showNotice(state, '¡ESCUDO! USA RODAR⚡ (D), FUEGO (E) O POR LA ESPALDA', '#9be8ff');
+        return false;
+      }
+      m.shielded = false;
+      state.shake = 6;
+      if (audio) (opts && opts.electric ? audio.thunder() : audio.fire());
+      spawnArmorDebris(state, m.x + m.w / 2, m.y + 24, [
+        { ox: m.facing * 12, oy: 0, w: 12, h: 24, vx: knockDir * 210, vy: -240, color: '#39414f', trim: '#8ef7ff', shape: 'plate' },
+      ], true);
+      showNotice(state, '¡ESCUDO DESTROZADO!', opts && opts.electric ? '#8ef7ff' : '#ffae42');
+    }
     m.hp = Math.max(0, m.hp - amount);
     m.flash = 0.12;
     m.vx = knockDir * 140;
@@ -793,39 +890,40 @@
   function damageSentinel(state, amount, knockDir, isMelee, audio) {
     const s = state.sentinel;
     const p = state.player;
-    if (!s.alive || s.state === 'transform' || s.state === 'fakeout') return false;
+    if (!s.alive || s.state === 'transform' || s.state === 'fakeout' || s.blinkHidden) return false;
     s.hp = Math.max(0, s.hp - amount);
     s.flash = 0.14;
     s.vx = knockDir * (isMelee ? 110 : 50);
     state.hitstop = isMelee ? 0.055 : 0.025;
     state.shake = isMelee ? 5 : 2.5;
     if (audio) audio.hit();
-    const hitCol = s.kind === 'storm' ? '#8ef4ff' : (s.phase === 2 || s.damageStage >= 1 ? '#b01820' : (isMelee ? '#f2ebd9' : '#ffcf7d'));
+    const isStorm = s.kind === 'storm';
+    const isVoid = s.kind === 'void';
+    const hitCol = isVoid ? '#d68cff' : isStorm ? '#8ef4ff' : (s.phase === 2 || s.damageStage >= 1 ? '#b01820' : (isMelee ? '#f2ebd9' : '#ffcf7d'));
     spawnParticles(state, s.x + s.w / 2, s.y + s.h * 0.45, 11, hitCol, 220);
 
     const bx = s.x + s.w / 2;
     const by = s.y + s.h / 2;
 
-    // Phase 1 progressive armor crack at <= 55% HP (BOTH Ash Boss and Storm Boss!)
+    // Phase 1 progressive armor crack at <= 55% HP
     if (s.phase === 1 && s.hp > 0 && s.damageStage < 1 && s.hp <= Math.ceil(s.maxHp * 0.55)) {
       s.damageStage = 1;
       state.shake = 8;
-      const isStorm = s.kind === 'storm';
       spawnArmorDebris(state, bx, by, [
-        { ox: -16, oy: -18, w: 16, h: 14, vx: -220, vy: -260, color: isStorm ? '#1b283d' : '#241c1a', trim: isStorm ? '#7ef7ff' : '#784e38', shape: 'plate' },
-        { ox: 4, oy: -4, w: 18, h: 14, vx: 150, vy: -210, color: isStorm ? '#131d2e' : '#151111', trim: isStorm ? '#5ce1ff' : '#573a2d', shape: 'plate' },
+        { ox: -16, oy: -18, w: 16, h: 14, vx: -220, vy: -260, color: isVoid ? '#231330' : isStorm ? '#1b283d' : '#241c1a', trim: isVoid ? '#d678ff' : isStorm ? '#7ef7ff' : '#784e38', shape: 'plate' },
+        { ox: 4, oy: -4, w: 18, h: 14, vx: 150, vy: -210, color: isVoid ? '#170c22' : isStorm ? '#131d2e' : '#151111', trim: isVoid ? '#ff4d88' : isStorm ? '#5ce1ff' : '#573a2d', shape: 'plate' },
       ], true);
-      spawnParticles(state, bx, by - 6, 18, isStorm ? '#7ef7ff' : '#9e131b', 220);
-      showNotice(state, '¡ARMADURA QUEBRADA!', isStorm ? '#8ef7ff' : '#e85d5d');
+      spawnParticles(state, bx, by - 6, 18, isVoid ? '#d678ff' : isStorm ? '#7ef7ff' : '#9e131b', 220);
+      showNotice(state, '¡ARMADURA QUEBRADA!', isVoid ? '#e39bff' : isStorm ? '#8ef7ff' : '#e85d5d');
     }
 
     if (s.hp <= 0) {
-      const maxPhase = s.kind === 'storm' ? 4 : 2;
+      const maxPhase = isStorm ? 4 : 2;
       if (s.phase < maxPhase) {
-        // FAKE-OUT VICTORY: Boss 1 revives once (Phase 2); Storm Boss revives 3 times (Phases 2, 3, 4)!
-        const isStorm = s.kind === 'storm';
+        // FAKE-OUT VICTORY: Ash & Void revive once (Phase 2); Storm Boss revives 3 times (Phases 2, 3, 4)!
         s.damageStage = 2;
         s.state = 'fakeout';
+        s.blinkHidden = false;
         s.timer = s.phase === 1 ? 2.65 : 1.95;
         s.eyesLit = false;
         s.vx = 0;
@@ -838,8 +936,8 @@
           audio.setMusic('none');
           audio.hit();
         }
-        spawnParticles(state, bx, by, 38, isStorm ? '#5ce8ff' : '#a6111b', 280);
-        spawnParticles(state, bx, by, 24, isStorm ? '#ffffff' : '#ff6b2b', 240);
+        spawnParticles(state, bx, by, 38, isVoid ? '#b44dff' : isStorm ? '#5ce8ff' : '#a6111b', 280);
+        spawnParticles(state, bx, by, 24, isVoid ? '#ff4d7a' : isStorm ? '#ffffff' : '#ff6b2b', 240);
         if (s.phase === 1) {
           spawnArmorDebris(state, bx, by, isStorm ? [
             { ox: 0, oy: -28, w: 20, h: 20, vx: -110, vy: -420, color: '#1b283d', trim: '#7ef7ff', shape: 'crown' },
@@ -849,6 +947,12 @@
             { ox: -10, oy: 18, w: 12, h: 18, vx: -210, vy: -220, color: '#192438', trim: '#6ad8ff', shape: 'plate' },
             { ox: 10, oy: 18, w: 12, h: 18, vx: 220, vy: -230, color: '#192438', trim: '#6ad8ff', shape: 'plate' },
             { ox: 14, oy: -8, w: 48, h: 7, vx: 190, vy: -430, color: '#9eefff', trim: '#ffffff', shape: 'sword' },
+          ] : isVoid ? [
+            { ox: 0, oy: -28, w: 22, h: 20, vx: -110, vy: -420, color: '#241233', trim: '#ff4d82', shape: 'crown' },
+            { ox: 0, oy: -4, w: 26, h: 24, vx: 70, vy: -310, color: '#180c24', trim: '#c26bff', shape: 'plate' },
+            { ox: -16, oy: -12, w: 16, h: 14, vx: -280, vy: -340, color: '#2b163d', trim: '#e28fff', shape: 'plate' },
+            { ox: 16, oy: -12, w: 16, h: 14, vx: 290, vy: -350, color: '#2b163d', trim: '#e28fff', shape: 'plate' },
+            { ox: 14, oy: -8, w: 50, h: 7, vx: 190, vy: -430, color: '#d28aff', trim: '#ff4d7a', shape: 'sword' },
           ] : [
             { ox: 0, oy: -28, w: 20, h: 18, vx: -110, vy: -420, color: '#201a19', trim: '#ff7a22', shape: 'crown', fire: true },
             { ox: 0, oy: -4, w: 26, h: 24, vx: 70, vy: -310, color: '#1a1514', trim: '#b56c3a', shape: 'plate', fire: true },
@@ -862,25 +966,31 @@
         return true;
       }
 
-      // TRUE BOSS DEATH (Ash Phase 2 OR Storm Boss): explodes & drops sky relic!
+      // TRUE BOSS DEATH: explodes & drops sky relic!
       s.alive = false;
+      s.blinkHidden = false;
       state.strikes.length = 0;
       state.shake = 14;
       state.hitstop = 0.14;
-      const isStorm = s.kind === 'storm';
       if (audio) {
         audio.setMusic('none');
         if (isStorm) audio.thunder();
+        else if (isVoid) audio.roar();
         else audio.fire();
       }
-      spawnParticles(state, bx, by, 54, isStorm ? '#6bf4ff' : '#ff6b2b', 360);
-      spawnParticles(state, bx, by, 32, isStorm ? '#ffffff' : '#9e131b', 300);
+      spawnParticles(state, bx, by, 54, isVoid ? '#c45cff' : isStorm ? '#6bf4ff' : '#ff6b2b', 360);
+      spawnParticles(state, bx, by, 32, isVoid ? '#ff4d7a' : isStorm ? '#ffffff' : '#9e131b', 300);
       spawnParticles(state, bx, by, 26, '#ffe594', 260);
       spawnArmorDebris(state, bx, by, isStorm ? [
         { ox: 0, oy: -28, w: 18, h: 20, vx: -105, vy: -400, color: '#1b2638', trim: '#7ef7ff', shape: 'helm' },
         { ox: -18, oy: -6, w: 18, h: 14, vx: -250, vy: -310, color: '#23324a', trim: '#8ef9ff', shape: 'plate' },
         { ox: 18, oy: -6, w: 18, h: 14, vx: 260, vy: -320, color: '#23324a', trim: '#8ef9ff', shape: 'plate' },
         { ox: 12, oy: -8, w: 54, h: 7, vx: 190, vy: -430, color: '#c4e8ff', trim: '#6bf4ff', shape: 'sword' },
+      ] : isVoid ? [
+        { ox: 0, oy: -28, w: 20, h: 20, vx: -105, vy: -410, color: '#241233', trim: '#ff4d82', shape: 'crown' },
+        { ox: -18, oy: -6, w: 18, h: 14, vx: -250, vy: -310, color: '#2c1740', trim: '#d678ff', shape: 'plate' },
+        { ox: 18, oy: -6, w: 18, h: 14, vx: 260, vy: -320, color: '#2c1740', trim: '#d678ff', shape: 'plate' },
+        { ox: 12, oy: -8, w: 54, h: 7, vx: 190, vy: -430, color: '#e2a3ff', trim: '#ff4d7a', shape: 'sword' },
       ] : [
         { ox: 0, oy: -28, w: 22, h: 18, vx: -95, vy: -410, color: '#d6cab2', trim: '#8c2020', shape: 'crown', fire: true },
         { ox: -18, oy: -6, w: 18, h: 12, vx: -260, vy: -320, color: '#cfc1a7', trim: '#6e161d', shape: 'plate', fire: true },
@@ -891,13 +1001,17 @@
       const onLeft = room.lava && bx < 460;
       state.relic.active = true;
       state.relic.descending = true;
-      state.relic.kind = isStorm ? 'storm' : 'fire';
+      state.relic.kind = isVoid ? 'eclipse' : isStorm ? 'storm' : 'fire';
       state.relic.x = room.lava
         ? (onLeft ? clamp(s.x + 10, 50, 315) : clamp(s.x + 10, 585, 845))
         : clamp(s.x + 16, 120, 780);
       state.relic.y = -32;
       state.relic.targetY = 354;
-      showNotice(state, isStorm ? '¡LA RELIQUIA DE TORMENTA DESCIENDE!' : '¡LA LLAMA DESCIENDE DEL CIELO!', isStorm ? '#9be8ff' : '#ffbe55');
+      showNotice(
+        state,
+        isVoid ? '¡LA RELIQUIA DEL ECLIPSE DESCIENDE!' : isStorm ? '¡LA RELIQUIA DE TORMENTA DESCIENDE!' : '¡LA LLAMA DESCIENDE DEL CIELO!',
+        isVoid ? '#e39bff' : isStorm ? '#9be8ff' : '#ffbe55'
+      );
     }
     return true;
   }
@@ -1027,18 +1141,20 @@
     }
 
     // Ambient molten lava sparks & occasional bubble pop sound (when room has lava)
-    if (room.lava && Math.random() < 0.22) {
-      state.particles.push({
-        x: room.lava.x + 8 + Math.random() * (room.lava.w - 16),
-        y: room.lava.y + 4,
-        vx: (Math.random() - 0.5) * 26,
-        vy: -55 - Math.random() * 55,
-        life: 0.45 + Math.random() * 0.4,
-        maxLife: 0.85,
-        size: 2 + Math.random() * 2,
-        color: Math.random() < 0.5 ? '#ff9d2e' : '#ffe27a',
-      });
-      if (audio && state.status === 'playing' && Math.random() < 0.08) audio.lavaPop();
+    for (const lv of getLavas(room)) {
+      if (Math.random() < 0.22) {
+        state.particles.push({
+          x: lv.x + 8 + Math.random() * (lv.w - 16),
+          y: lv.y + 4,
+          vx: (Math.random() - 0.5) * 26,
+          vy: -55 - Math.random() * 55,
+          life: 0.45 + Math.random() * 0.4,
+          maxLife: 0.85,
+          size: 2 + Math.random() * 2,
+          color: Math.random() < 0.5 ? '#ff9d2e' : '#ffe27a',
+        });
+        if (audio && state.status === 'playing' && Math.random() < 0.08) audio.lavaPop();
+      }
     }
 
     if (state.status === 'defeat') {
@@ -1082,7 +1198,7 @@
     // Sync dynamic gothic boss music to live combat state
     if (audio) {
       if (!s.alive || s.state === 'fakeout') audio.setMusic('none');
-      else if (s.berserk || s.kind === 'storm') audio.setMusic('berserk');
+      else if (s.berserk || s.kind === 'storm' || s.kind === 'void') audio.setMusic('berserk');
       else audio.setMusic('boss1');
     }
 
@@ -1133,8 +1249,9 @@
           p.ascendBurst = true;
           p.armorTier += 1;
           const isStormRelic = p.ascendKind === 'storm';
+          const isEclipseRelic = p.ascendKind === 'eclipse';
           if (isStormRelic) p.hasStormRelic = true;
-          else p.hasFireRelic = true;
+          else if (!isEclipseRelic) p.hasFireRelic = true;
           state.doorOpen = true;
           state.shake = 10;
           if (audio) {
@@ -1144,10 +1261,14 @@
           }
           showNotice(
             state,
-            isStormRelic ? '¡PODER DEL RAYO! +VELOCIDAD Y RODADA ELÉCTRICA (D)' : '¡ARMADURA DE LUZ NIV. 2 + FUEGO (E)!',
-            isStormRelic ? '#a6f4ff' : '#ffe694'
+            isEclipseRelic
+              ? '¡ARMADURA DIVINA DEL ECLIPSE (NIV. 4)! CRUZA EL RASTRILLO →'
+              : isStormRelic
+                ? '¡PODER DEL RAYO! +VELOCIDAD Y RODADA ELÉCTRICA (D)'
+                : '¡ARMADURA DE LUZ NIV. 2 + FUEGO (E)!',
+            isEclipseRelic ? '#f0b8ff' : isStormRelic ? '#a6f4ff' : '#ffe694'
           );
-          spawnParticles(state, cx, cy, 40, isStormRelic ? '#6bf4ff' : '#ff7722', 310);
+          spawnParticles(state, cx, cy, 40, isEclipseRelic ? '#d678ff' : isStormRelic ? '#6bf4ff' : '#ff7722', 310);
           spawnParticles(state, cx, cy, 26, '#fff2b0', 230);
           spawnParticles(state, room.door.x + 20, room.door.y + 62, 18, '#f5d487', 160);
         }
@@ -1270,7 +1391,7 @@
           for (const m of state.minions) {
             if (m.alive && aabb(p, m)) {
               p.rollHitEnemy = true;
-              damageMinion(state, m, 2, p.facing, audio);
+              damageMinion(state, m, 2, p.facing, audio, { electric: true });
               addStyle(state, 60, true);
               spawnParticles(state, m.x + m.w / 2, m.y + m.h * 0.5, 14, '#8ef7ff', 220);
               break;
@@ -1430,14 +1551,14 @@
           p.vx = -kDir * (isFinisher ? 90 : 120);
         }
       }
-      // Hit Room 0 minions with hero sword combo
+      // Hit minions with hero sword combo (Fire breaks Shield Knights!)
       for (const m of state.minions) {
         if (m.alive && !p.slashHitEnemy && aabb(box, m)) {
           p.slashHitEnemy = true;
           const kDir = p.x + p.w / 2 < m.x + m.w / 2 ? 1 : -1;
           const isFinisher = p.comboStep === 3;
           const dmg = CFG.slashDamage + (isFinisher ? CFG.slashFinisherBonus : 0) + (fireActive ? CFG.slashFireBonus : 0);
-          damageMinion(state, m, dmg, kDir, audio);
+          damageMinion(state, m, dmg, kDir, audio, { fire: fireActive });
           addStyle(state, isFinisher ? 80 : 45, true);
           if (p.slashDir === 'down') {
             p.vy = CFG.pogoVel;
@@ -1449,20 +1570,24 @@
       }
     }
 
-    // Molten lava pit — instant death on contact!
-    if (room.lava && aabb(p, room.lava)) {
-      damagePlayer(state, p.hp, 0, audio, true);
+    // Molten lava pits — instant death on contact!
+    for (const lv of getLavas(room)) {
+      if (aabb(p, lv)) {
+        damagePlayer(state, p.hp, 0, audio, true);
+        break;
+      }
     }
 
-    // Room 0 Skeletal Guard Minions: periodic wave reinforcements + active patrolling & lunges!
-    if (state.roomIndex === 0 && state.minionQueue > 0 && p.hasSword) {
+    // Timed minion reinforcements (Room 0 Antesala & Room 3 Catacombs)
+    if ((state.roomIndex === 0 || state.roomIndex === 3) && state.minionQueue > 0 && p.hasSword) {
       state.minionSpawnTimer -= dt;
       const aliveCount = state.minions.filter((m) => m.alive).length;
-      if (state.minionSpawnTimer <= 0 && aliveCount < 3) {
+      if (state.minionSpawnTimer <= 0 && aliveCount < (state.roomIndex === 3 ? 4 : 3)) {
         state.minionQueue -= 1;
         state.minionSpawnTimer = 2.7;
-        const spawnX = state.minionQueue % 2 === 0 ? 810 : 520;
-        state.minions.push(makeMinion(spawnX, -1));
+        const spawnX = state.roomIndex === 3 ? 815 : (state.minionQueue % 2 === 0 ? 810 : 520);
+        const spawnOpts = state.roomIndex === 3 ? { minX: 700, maxX: 860 } : null;
+        state.minions.push(makeMinion(spawnX, -1, 'guard', spawnOpts));
         spawnParticles(state, spawnX + 14, 366, 16, '#ff7a24', 180);
         if (audio) audio.fire();
         showNotice(state, '¡REFUERZO ENEMIGO APARECE!', '#ff8c52');
@@ -1474,32 +1599,76 @@
       if (m.flash > 0) m.flash = Math.max(0, m.flash - dt);
       const dx = (p.x + p.w / 2) - (m.x + m.w / 2);
       const dist = Math.abs(dx);
-      const playerOnRight = p.x + p.w > 440;
+      const dy = Math.abs((p.y + p.h / 2) - (m.y + m.h / 2));
       m.timer -= dt;
 
+      if (m.kind === 'archer') {
+        // Elevated skeletal archer: stays on ledge, aims & fires bone arrows at player
+        m.facing = dx < 0 ? -1 : 1;
+        m.vx = 0;
+        if (m.state === 'idle') {
+          if (m.timer <= 0 && dist < 560) {
+            m.state = 'windup';
+            m.timer = 0.45;
+            if (audio) audio.bowDraw();
+          }
+        } else if (m.state === 'windup') {
+          if (m.timer <= 0) {
+            m.state = 'recover';
+            m.timer = 1.45;
+            const aimX = (p.x + p.w / 2) - (m.x + m.w / 2);
+            const aimY = (p.y + p.h * 0.4) - (m.y + 18);
+            const len = Math.max(1, Math.hypot(aimX, aimY));
+            state.projectiles.push({
+              owner: 'enemy',
+              kind: 'arrow',
+              x: m.x + m.w / 2 + m.facing * 12,
+              y: m.y + 16,
+              w: 18, h: 6,
+              vx: (aimX / len) * 380,
+              vy: (aimY / len) * 380 - 35,
+              life: 2.0,
+            });
+            if (audio) audio.bow();
+          }
+        } else if (m.state === 'recover') {
+          if (m.timer <= 0) {
+            m.state = 'idle';
+            m.timer = 0.55;
+          }
+        }
+        m.x = clamp(m.x, m.minX, m.maxX);
+        if (p.rollTimer <= 0 && aabb(p, m)) {
+          damagePlayer(state, 1, p.x < m.x ? -1 : 1, audio, false);
+        }
+        continue;
+      }
+
+      const playerInZone = p.x + p.w > m.minX - 40 && p.x < m.maxX + 40 && dy < 95;
       if (m.state === 'idle') {
-        if (playerOnRight) {
+        if (playerInZone) {
           m.facing = dx < 0 ? -1 : 1;
-          if (dist > 46) m.vx = m.facing * 145;
+          const speed = m.kind === 'shield' ? 115 : 145;
+          if (dist > 46) m.vx = m.facing * speed;
           else m.vx *= 0.8;
-          if (dist < 80 && m.timer <= 0) {
+          if (dist < 84 && m.timer <= 0) {
             m.vx = 0;
             m.state = 'windup';
             m.hitPlayer = false;
-            m.timer = 0.28;
+            m.timer = m.kind === 'shield' ? 0.34 : 0.28;
           }
         } else {
-          if (m.x <= 468) m.patrolDir = 1;
-          else if (m.x >= 840) m.patrolDir = -1;
+          if (m.x <= m.minX + 10) m.patrolDir = 1;
+          else if (m.x >= m.maxX - 10) m.patrolDir = -1;
           m.facing = m.patrolDir;
-          m.vx = m.patrolDir * 95;
+          m.vx = m.patrolDir * (m.kind === 'shield' ? 78 : 95);
         }
       } else if (m.state === 'windup') {
         m.vx *= 0.8;
         if (m.timer <= 0) {
           m.state = 'attack';
           m.timer = 0.2;
-          m.vx = m.facing * 215;
+          m.vx = m.facing * (m.kind === 'shield' ? 190 : 215);
           if (audio) audio.slash();
         }
       } else if (m.state === 'attack') {
@@ -1532,7 +1701,7 @@
 
       m.vy = Math.min(CFG.maxFall, m.vy + CFG.gravity * dt);
       moveAndCollide(m, dt, room);
-      m.x = clamp(m.x, 456, 855);
+      m.x = clamp(m.x, m.minX, m.maxX);
       if (p.rollTimer <= 0 && aabb(p, m)) {
         damagePlayer(state, 1, p.x < m.x ? -1 : 1, audio, false);
       }
@@ -1558,12 +1727,26 @@
       }
     }
 
-    // Boss AI: Room 1 (Ash Knight -> Berserker) OR Room 2 (Storm Executioner)
+    // Boss AI: Room 1 (Ash) OR Room 2 (Storm) OR Room 4 (Void Sovereign)
     if (s.alive) {
       if (s.flash > 0) s.flash = Math.max(0, s.flash - dt);
       const isStorm = s.kind === 'storm';
+      const isVoid = s.kind === 'void';
 
-      if (isStorm) {
+      if (isVoid) {
+        if (!s.blinkHidden && Math.random() < (s.berserk ? 0.65 : 0.35)) {
+          state.particles.push({
+            x: s.x + 10 + Math.random() * (s.w - 20),
+            y: s.y + 14 + Math.random() * (s.h - 24),
+            vx: (Math.random() - 0.5) * 40,
+            vy: -45 - Math.random() * 45,
+            life: 0.32 + Math.random() * 0.25,
+            maxLife: 0.58,
+            size: 2.5 + Math.random() * 2.5,
+            color: Math.random() < 0.55 ? '#b84dff' : '#ff3d73',
+          });
+        }
+      } else if (isStorm) {
         const sparkChance = s.phase >= 4 ? 0.85 : s.phase >= 3 ? 0.55 : 0.35;
         if (Math.random() < sparkChance) {
           state.particles.push({
@@ -1637,15 +1820,17 @@
           state.shake = s.phase >= 3 ? 6 : 4;
           if (audio) audio.dread();
           spawnParticles(state, s.x + s.w / 2, s.y + s.h - 26, 16, isStorm ? '#7ef7ff' : '#ff3814', 150);
-          const warnMsg = isStorm
-            ? (s.phase === 3 ? '¡ALÉJATE! ¡ÚLTIMA REVIVIDA: SOBRECARGA MORTAL!' : s.phase === 2 ? '¡ALÉJATE! ¡REVIVE CON MÁS FURIA!' : '¡ALÉJATE! ¡DESPIERTA SU FASE BERSERKER!')
-            : '¡ALÉJATE! ¡DESPIERTA SU FASE BERSERKER!';
-          showNotice(state, warnMsg, isStorm ? '#8ef7ff' : '#ff4d4d');
+          const warnMsg = isVoid
+            ? '¡ALÉJATE! ¡EL ECLIPSE DESPIERTA SU FORMA FINAL!'
+            : isStorm
+              ? (s.phase === 3 ? '¡ALÉJATE! ¡ÚLTIMA REVIVIDA: SOBRECARGA MORTAL!' : s.phase === 2 ? '¡ALÉJATE! ¡REVIVE CON MÁS FURIA!' : '¡ALÉJATE! ¡DESPIERTA SU FASE BERSERKER!')
+              : '¡ALÉJATE! ¡DESPIERTA SU FASE BERSERKER!';
+          showNotice(state, warnMsg, isVoid ? '#e39bff' : isStorm ? '#8ef7ff' : '#ff4d4d');
         }
         if (s.eyesLit) {
           state.shake = Math.max(state.shake, s.phase >= 3 ? 3 : 1.8);
           if (Math.random() < 0.7) {
-            spawnParticles(state, s.x + s.w / 2, s.y + s.h - 24, 1, isStorm ? '#6bf4ff' : (Math.random() < 0.5 ? '#ff3b14' : '#9e131b'), 130, 1.4, -Math.PI / 2);
+            spawnParticles(state, s.x + s.w / 2, s.y + s.h - 24, 1, isVoid ? '#c45cff' : isStorm ? '#6bf4ff' : (Math.random() < 0.5 ? '#ff3b14' : '#9e131b'), 130, 1.4, -Math.PI / 2);
           }
         }
         if (s.timer <= 0) {
@@ -1657,23 +1842,23 @@
           s.timer = s.phase >= 3 ? 0.95 : 1.2;
           const isFinalStorm = isStorm && s.phase === 4;
           // Final Storm revival (3rd revive = Phase 4): glass cannon (12 HP, hits twice as hard & ultra-fast!)
-          s.maxHp = isStorm ? (s.phase === 2 ? 22 : s.phase === 3 ? 20 : 12) : 26;
+          s.maxHp = isVoid ? 30 : isStorm ? (s.phase === 2 ? 22 : s.phase === 3 ? 20 : 12) : 26;
           s.hp = 1;
-          s.w = isStorm ? 76 : 74;
+          s.w = isVoid ? 76 : isStorm ? 76 : 74;
           s.h = 114;
-          s.x = isStorm
-            ? clamp(bx - s.w / 2, 186, 816)
+          s.x = (isStorm || isVoid)
+            ? clamp(bx - s.w / 2, isVoid ? 60 : 186, 816)
             : clamp(bx - s.w / 2, bx < 460 ? CFG.leftLedgeMinX : CFG.rightLedgeMinX, bx < 460 ? 284 : 816);
           s.y = Math.min(276, prevBottom - s.h);
           state.shake = isFinalStorm ? 18 : 14;
-          if (isStorm) state.flashSky = isFinalStorm ? 0.95 : 0.7;
+          if (isStorm || isVoid) state.flashSky = isFinalStorm ? 0.95 : 0.7;
 
           // DANGEROUS BERSERKER TRANSFORMATION SHOCKWAVE: hurts player if standing too close (< 165 px)!
           const bCx = s.x + s.w / 2;
           const bCy = s.y + s.h * 0.55;
           state.shockwaves.push({
             x: bCx, y: bCy, r: 18, spd: isFinalStorm ? 640 : 520, life: 0.34, maxLife: 0.34,
-            color: isFinalStorm ? '#ffffff' : (isStorm ? '#7ef7ff' : '#ff4818'),
+            color: isVoid ? '#d66bff' : isFinalStorm ? '#ffffff' : (isStorm ? '#7ef7ff' : '#ff4818'),
           });
           const pDist = Math.hypot((p.x + p.w / 2) - bCx, (p.y + p.h / 2) - bCy);
           if (pDist < CFG.transformBlastRadius) {
@@ -1686,12 +1871,14 @@
             if (isStorm) audio.thunder();
             audio.roar();
           }
-          spawnParticles(state, bCx, bCy, 52, isStorm ? '#6bf4ff' : '#ff4818', 360);
-          spawnParticles(state, bCx, bCy, 30, isStorm ? '#ffffff' : '#9e111b', 280);
-          const wakeMsg = isStorm
-            ? (s.phase === 4 ? '¡REVIVIDA 3/3: COLAPSO FINAL! (DAÑO x2 · FRÁGIL)' : s.phase === 3 ? '¡REVIVIDA 2/3: TORMENTA IMPLACABLE!' : '¡REVIVIDA 1/3: TEMPESTAD DESATADA!')
-            : '¡MODO BERSERKER: ABOMINACIÓN DE LAS CENIZAS!';
-          showNotice(state, wakeMsg, isFinalStorm ? '#ffffff' : (isStorm ? '#9beeff' : '#ff3b3b'));
+          spawnParticles(state, bCx, bCy, 52, isVoid ? '#b84dff' : isStorm ? '#6bf4ff' : '#ff4818', 360);
+          spawnParticles(state, bCx, bCy, 30, isVoid ? '#ff3d73' : isStorm ? '#ffffff' : '#9e111b', 280);
+          const wakeMsg = isVoid
+            ? '¡MODO BERSERKER: SOBERANO DEL ECLIPSE!'
+            : isStorm
+              ? (s.phase === 4 ? '¡REVIVIDA 3/3: COLAPSO FINAL! (DAÑO x2 · FRÁGIL)' : s.phase === 3 ? '¡REVIVIDA 2/3: TORMENTA IMPLACABLE!' : '¡REVIVIDA 1/3: TEMPESTAD DESATADA!')
+              : '¡MODO BERSERKER: ABOMINACIÓN DE LAS CENIZAS!';
+          showNotice(state, wakeMsg, isVoid ? '#f0b8ff' : isFinalStorm ? '#ffffff' : (isStorm ? '#9beeff' : '#ff3b3b'));
         }
         s.vy = Math.min(CFG.maxFall, s.vy + CFG.gravity * dt);
         moveAndCollide(s, dt, room);
@@ -1714,6 +1901,134 @@
         }
         s.vy = Math.min(CFG.maxFall, s.vy + CFG.gravity * dt);
         moveAndCollide(s, dt, room);
+      } else if (isVoid) {
+        // ---- ROOM 4 VOID SOVEREIGN BOSS AI (Blink Backstab + Shadow Waves + Eclipse Combos!) ----
+        if (s.state === 'idle') {
+          s.facing = dx < 0 ? -1 : 1;
+          if (dist > 95) s.vx = s.facing * (p2 ? 295 : 195);
+          else s.vx *= 0.85;
+          if (s.timer <= 0) {
+            s.vx = 0;
+            s.state = 'windup';
+            s.hitPlayer = false;
+            s.leapCount += 1;
+            if (s.leapCount % 3 === 0) {
+              // Shadow Blink Teleport behind/near the player!
+              s.attackType = 'blink';
+              s.blinkHidden = true;
+              const behind = p.x + p.w / 2 - p.facing * 88;
+              s.blinkTargetX = clamp(behind - s.w / 2, 52, W - s.w - 52);
+              s.timer = p2 ? 0.34 : 0.48;
+              spawnParticles(state, s.x + s.w / 2, s.y + s.h * 0.5, 24, '#b84dff', 240);
+              if (audio) audio.dash();
+            } else if (dist < (p2 ? 190 : 158)) {
+              s.attackType = 'combo';
+              s.comboStep = 1;
+              s.timer = p2 ? 0.18 : 0.3;
+            } else {
+              s.attackType = 'voidWave';
+              s.timer = p2 ? 0.24 : 0.36;
+            }
+          }
+        } else if (s.state === 'windup') {
+          s.vx *= 0.8;
+          if (s.attackType === 'blink') {
+            if (Math.random() < 0.75) {
+              spawnParticles(state, s.blinkTargetX + s.w / 2, 340, 1, Math.random() < 0.5 ? '#c45cff' : '#ff3d73', 110);
+            }
+          } else if (Math.random() < 0.65) {
+            spawnParticles(state, s.x + s.w / 2, s.y + 24, 1, '#d678ff', 100);
+          }
+          if (s.timer <= 0) {
+            s.state = 'attack';
+            s.hitPlayer = false;
+            if (s.attackType === 'blink') {
+              s.x = s.blinkTargetX;
+              s.y = 390 - s.h;
+              s.blinkHidden = false;
+              s.facing = (p.x + p.w / 2) < (s.x + s.w / 2) ? -1 : 1;
+              s.attackType = 'combo';
+              s.comboStep = 1;
+              s.attackDur = p2 ? 0.15 : 0.18;
+              s.timer = s.attackDur;
+              s.vx = s.facing * (p2 ? 360 : 265);
+              spawnParticles(state, s.x + s.w / 2, s.y + s.h * 0.5, 22, '#ff3d73', 260);
+              if (audio) audio.slashHeavy();
+            } else if (s.attackType === 'combo') {
+              s.facing = dx < 0 ? -1 : 1;
+              s.attackDur = p2 ? (s.comboStep >= 3 ? 0.18 : 0.13) : 0.17;
+              s.timer = s.attackDur;
+              s.vx = s.facing * (p2 ? 355 : 230);
+              if (audio) (s.comboStep >= 3 ? audio.slashHeavy() : audio.slash());
+            } else {
+              // Crescent Void Waves sweeping across the Eclipse Sanctuary
+              s.facing = dx < 0 ? -1 : 1;
+              s.timer = 0.22;
+              const bx = s.facing < 0 ? s.x - 24 : s.x + s.w + 2;
+              const ys = p2 ? [356, 316, 276] : [356, 312];
+              for (let wi = 0; wi < ys.length; wi++) {
+                state.projectiles.push({
+                  owner: 'enemy',
+                  kind: 'voidWave',
+                  x: bx, y: ys[wi], w: 22, h: 28,
+                  vx: s.facing * ((p2 ? 520 : 420) - wi * 38),
+                  vy: 0,
+                  life: 2.3,
+                });
+              }
+              if (audio) audio.slashHeavy();
+            }
+          }
+        } else if (s.state === 'attack') {
+          if (s.attackType === 'combo' && !s.hitPlayer) {
+            const hitBox = getSentinelAttackBox(s);
+            if (p.slashTimer > 0 && aabb(getSlashBox(p), hitBox)) {
+              s.hitPlayer = true;
+              p.invuln = Math.max(p.invuln, 0.25);
+              state.hitstop = 0.07;
+              state.shake = 6;
+              p.vx = -s.facing * 180;
+              s.vx = -s.facing * 150;
+              addStyle(state, 120, true);
+              showNotice(state, '¡CHOQUE DEL VACÍO!', '#e8a8ff');
+              if (audio) audio.clash();
+              spawnParticles(state, (p.x + s.x + s.w / 2) / 2, p.y + 20, 22, '#e39bff', 280);
+            } else if (p.rollTimer <= 0 && aabb(hitBox, p)) {
+              s.hitPlayer = true;
+              damagePlayer(state, 1, s.facing, audio, false);
+            }
+          }
+          if (s.timer <= 0) {
+            const maxHits = p2 ? 4 : 3;
+            if (s.attackType === 'combo' && s.comboStep < maxHits && dist < (p2 ? 245 : 195)) {
+              s.comboStep += 1;
+              s.facing = dx < 0 ? -1 : 1;
+              s.state = 'windup';
+              s.vx = 0;
+              s.timer = p2 ? 0.07 : 0.14;
+            } else {
+              s.state = 'recover';
+              s.vx = 0;
+              s.comboStep = 0;
+              s.timer = p2 ? 0.18 : 0.38;
+            }
+          }
+        } else if (s.state === 'recover') {
+          s.vx *= 0.85;
+          if (s.timer <= 0) {
+            s.state = 'idle';
+            s.timer = p2 ? 0.12 : 0.3;
+          }
+        }
+
+        if (!s.blinkHidden) {
+          s.vy = Math.min(CFG.maxFall, s.vy + CFG.gravity * dt);
+          moveAndCollide(s, dt, room);
+          s.x = clamp(s.x, 42, W - s.w - 42);
+          if (p.rollTimer <= 0 && aabb(p, s)) {
+            damagePlayer(state, 1, p.x + p.w / 2 < s.x + s.w / 2 ? -1 : 1, audio, false);
+          }
+        }
       } else if (isStorm) {
         // ---- ROOM 2 STORM LORD BOSS AI (Phase 1 -> 3 Revivals -> Glass-Cannon Overload Phase 4!) ----
         if (s.state === 'idle') {
@@ -2086,7 +2401,11 @@
           p.rollTimer = 0;
           p.bowDraw = 0;
           if (audio) audio.bowDraw();
-          showNotice(state, p.ascendKind === 'storm' ? '¡ABSORBIENDO LA TORMENTA!' : '¡ABSORBIENDO LA LLAMA!', p.ascendKind === 'storm' ? '#9be8ff' : '#ffbe55');
+          showNotice(
+            state,
+            p.ascendKind === 'eclipse' ? '¡ABSORBIENDO EL ECLIPSE!' : p.ascendKind === 'storm' ? '¡ABSORBIENDO LA TORMENTA!' : '¡ABSORBIENDO LA LLAMA!',
+            p.ascendKind === 'eclipse' ? '#f0b8ff' : p.ascendKind === 'storm' ? '#9be8ff' : '#ffbe55'
+          );
         }
       }
     }
@@ -2122,7 +2441,7 @@
           for (const m of state.minions) {
             if (m.alive && aabb(pr, m)) {
               const dmg = CFG.arrowDamage + (pr.fire ? CFG.arrowFireBonus : 0);
-              damageMinion(state, m, dmg, pr.vx > 0 ? 1 : -1, audio);
+              damageMinion(state, m, dmg, pr.vx > 0 ? 1 : -1, audio, { fire: !!pr.fire });
               addStyle(state, 30, true);
               remove = true;
               break;
@@ -2132,7 +2451,14 @@
       } else if (!remove && pr.owner === 'enemy') {
         if (p.rollTimer <= 0 && aabb(pr, p)) {
           damagePlayer(state, pr.dmg || 1, pr.vx > 0 ? 1 : -1, audio, false);
-          spawnParticles(state, pr.x + pr.w / 2, pr.y + pr.h / 2, 14, pr.kind === 'bolt' ? '#7ef7ff' : '#ff6a1a', 200);
+          spawnParticles(
+            state,
+            pr.x + pr.w / 2,
+            pr.y + pr.h / 2,
+            14,
+            pr.kind === 'voidWave' ? '#d678ff' : pr.kind === 'bolt' ? '#7ef7ff' : '#ff6a1a',
+            200
+          );
           remove = true;
         }
       }
@@ -2196,6 +2522,93 @@
 
   function drawBackground(ctx, state) {
     const room = getRoom(state);
+
+    if (room.theme === 'eclipse') {
+      // Room 4: Eclipse Sanctuary — giant blood-red & violet solar eclipse over ruined obsidian hall
+      const flash = state.flashSky;
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, flash > 0.1 ? '#361533' : '#09040d');
+      bg.addColorStop(0.55, flash > 0.1 ? '#4a1b3d' : '#16091e');
+      bg.addColorStop(1, '#0b050e');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Giant solar eclipse in center sky (blood-crimson & violet corona around pure black sun)
+      const ex = W / 2 - ((state.player.x / W) - 0.5) * 20;
+      const ey = 148;
+      const ep = 0.88 + Math.sin(state.time * 3.5) * 0.12;
+      const corona = ctx.createRadialGradient(ex, ey, 42, ex, ey, 165);
+      corona.addColorStop(0, `rgba(255, 62, 108, ${0.72 * ep})`);
+      corona.addColorStop(0.35, `rgba(168, 42, 220, ${0.34 * ep})`);
+      corona.addColorStop(1, 'rgba(60, 10, 90, 0)');
+      ctx.fillStyle = corona;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 165, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#050208';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ff6b8f';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Ruined obsidian gothic columns framing the Eclipse Sanctuary
+      for (const px of [58, 225, 690, 860]) {
+        ctx.fillStyle = '#110817';
+        ctx.fillRect(px, 0, 44, 390);
+        ctx.strokeStyle = '#2d163d';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(px, 0, 44, 390);
+      }
+
+      // Drifting violet-crimson sanctuary mist
+      ctx.fillStyle = 'rgba(98, 30, 132, 0.16)';
+      for (let i = 0; i < 5; i++) {
+        const fx = ((i * 220 + state.time * 14) % (W + 240)) - 120;
+        ctx.beginPath();
+        ctx.ellipse(fx, 355 + (i % 2) * 18, 155, 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Violet-crimson eclipse braziers
+      for (const tc of room.torches) {
+        const flick = Math.sin(state.time * 16 + tc.x) * 3.5;
+        const glow = ctx.createRadialGradient(tc.x, tc.y, 2, tc.x, tc.y, 118 + flick);
+        glow.addColorStop(0, 'rgba(225, 110, 255, 0.44)');
+        glow.addColorStop(0.45, 'rgba(185, 36, 98, 0.18)');
+        glow.addColorStop(1, 'rgba(80, 10, 120, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(tc.x, tc.y, 122, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#22142b';
+        ctx.fillRect(tc.x - 4, tc.y + 6, 8, 18);
+        ctx.fillStyle = '#e07dff';
+        ctx.beginPath();
+        ctx.arc(tc.x, tc.y, 5 + flick * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(tc.x, tc.y - 1, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Floating crimson/violet eclipse motes
+      for (const e of state.embers) {
+        ctx.fillStyle = e.warm
+          ? `rgba(255, 84, 132, ${e.a + 0.25})`
+          : `rgba(196, 122, 255, ${e.a + 0.18})`;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r + 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (flash > 0.02) {
+        ctx.fillStyle = `rgba(220, 110, 255, ${flash * 0.3})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      return;
+    }
 
     if (room.theme === 'storm') {
       // Stormy midnight sky above the castle battlements
@@ -2403,15 +2816,15 @@
       ctx.fill();
     }
 
-    // Fiery chasm glow rising from the dungeon abyss below the lava
-    if (room.lava) {
+    // Fiery chasm glow rising from the dungeon abyss below lava pits
+    for (const lv of getLavas(room)) {
       const lavaPulse = 0.85 + Math.sin(state.time * 5.2) * 0.15;
       const chasm = ctx.createLinearGradient(0, 325, 0, 540);
       chasm.addColorStop(0, 'rgba(255, 80, 20, 0)');
       chasm.addColorStop(0.65, `rgba(215, 62, 14, ${0.24 * lavaPulse})`);
       chasm.addColorStop(1, `rgba(255, 92, 18, ${0.44 * lavaPulse})`);
       ctx.fillStyle = chasm;
-      ctx.fillRect(room.lava.x - 28, 325, room.lava.w + 56, 215);
+      ctx.fillRect(lv.x - 28, 325, lv.w + 56, 215);
     }
 
     // Floating ash & glowing embers
@@ -2510,10 +2923,9 @@
           }
         }
 
-        // Dynamic warm lava rim-reflection along stone walls facing the molten pit
-        if (room.lava) {
-          const lv = room.lava;
-          const glowA = 0.28 + Math.sin(state.time * 5.2) * 0.08;
+        // Dynamic warm lava rim-reflection along stone walls facing molten pits
+        const glowA = 0.28 + Math.sin(state.time * 5.2) * 0.08;
+        for (const lv of getLavas(room)) {
           if (Math.abs((s.x + s.w) - lv.x) <= 2) {
             const rim = ctx.createLinearGradient(s.x + s.w - 34, 0, s.x + s.w, 0);
             rim.addColorStop(0, 'rgba(255, 92, 20, 0)');
@@ -2569,9 +2981,8 @@
       }
     }
 
-    // Molten lava pit filling the central chasm (instant lethal hazard, when present)
-    if (room.lava) {
-      const lv = room.lava;
+    // Molten lava pits filling chasms (instant lethal hazard, supports 1 or more pits)
+    for (const lv of getLavas(room)) {
       const lavaGlow = ctx.createLinearGradient(0, lv.y - 54, 0, lv.y + 18);
       lavaGlow.addColorStop(0, 'rgba(255, 92, 18, 0)');
       lavaGlow.addColorStop(1, 'rgba(255, 118, 24, 0.45)');
@@ -2660,6 +3071,93 @@
     }
 
     // Room 2: Gothic stairwell archway emerging onto the left side of the stormy rooftop
+    if (room.theme === 'eclipse') {
+      // Room 4: Eclipse Sanctuary — giant blood-red & violet solar eclipse over ruined obsidian hall
+      const flash = state.flashSky;
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, flash > 0.1 ? '#361533' : '#09040d');
+      bg.addColorStop(0.55, flash > 0.1 ? '#4a1b3d' : '#16091e');
+      bg.addColorStop(1, '#0b050e');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Giant solar eclipse in center sky (blood-crimson & violet corona around pure black sun)
+      const ex = W / 2 - ((state.player.x / W) - 0.5) * 20;
+      const ey = 148;
+      const ep = 0.88 + Math.sin(state.time * 3.5) * 0.12;
+      const corona = ctx.createRadialGradient(ex, ey, 42, ex, ey, 165);
+      corona.addColorStop(0, `rgba(255, 62, 108, ${0.72 * ep})`);
+      corona.addColorStop(0.35, `rgba(168, 42, 220, ${0.34 * ep})`);
+      corona.addColorStop(1, 'rgba(60, 10, 90, 0)');
+      ctx.fillStyle = corona;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 165, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#050208';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ff6b8f';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Ruined obsidian gothic columns framing the Eclipse Sanctuary
+      for (const px of [58, 225, 690, 860]) {
+        ctx.fillStyle = '#110817';
+        ctx.fillRect(px, 0, 44, 390);
+        ctx.strokeStyle = '#2d163d';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(px, 0, 44, 390);
+      }
+
+      // Drifting violet-crimson sanctuary mist
+      ctx.fillStyle = 'rgba(98, 30, 132, 0.16)';
+      for (let i = 0; i < 5; i++) {
+        const fx = ((i * 220 + state.time * 14) % (W + 240)) - 120;
+        ctx.beginPath();
+        ctx.ellipse(fx, 355 + (i % 2) * 18, 155, 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Violet-crimson eclipse braziers
+      for (const tc of room.torches) {
+        const flick = Math.sin(state.time * 16 + tc.x) * 3.5;
+        const glow = ctx.createRadialGradient(tc.x, tc.y, 2, tc.x, tc.y, 118 + flick);
+        glow.addColorStop(0, 'rgba(225, 110, 255, 0.44)');
+        glow.addColorStop(0.45, 'rgba(185, 36, 98, 0.18)');
+        glow.addColorStop(1, 'rgba(80, 10, 120, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(tc.x, tc.y, 122, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#22142b';
+        ctx.fillRect(tc.x - 4, tc.y + 6, 8, 18);
+        ctx.fillStyle = '#e07dff';
+        ctx.beginPath();
+        ctx.arc(tc.x, tc.y, 5 + flick * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(tc.x, tc.y - 1, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Floating crimson/violet eclipse motes
+      for (const e of state.embers) {
+        ctx.fillStyle = e.warm
+          ? `rgba(255, 84, 132, ${e.a + 0.25})`
+          : `rgba(196, 122, 255, ${e.a + 0.18})`;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r + 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (flash > 0.02) {
+        ctx.fillStyle = `rgba(220, 110, 255, ${flash * 0.3})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      return;
+    }
+
     if (room.theme === 'storm') {
       ctx.fillStyle = '#0b0e14';
       ctx.beginPath();
@@ -3692,31 +4190,62 @@
       const f = m.facing;
       const step = Math.abs(m.vx) > 15 ? Math.sin(state.time * 14) * 3.5 : 0;
 
-      ctx.fillStyle = m.flash > 0 ? '#ffffff' : '#26201d';
-      ctx.fillRect(m.x + 6, m.y + 16, 16, 20);
-      ctx.fillStyle = '#3d332c';
+      ctx.fillStyle = m.flash > 0 ? '#ffffff' : (m.kind === 'shield' ? '#1c222e' : m.kind === 'archer' ? '#251c29' : '#26201d');
+      ctx.fillRect(m.x + 6, m.y + 16, m.w - 12, 20);
+      ctx.fillStyle = m.kind === 'shield' ? '#2c3547' : '#3d332c';
       ctx.fillRect(m.x + 7 + step, m.y + 35, 5, 13);
-      ctx.fillRect(m.x + 16 - step, m.y + 35, 5, 13);
+      ctx.fillRect(m.x + m.w - 12 - step, m.y + 35, 5, 13);
 
-      ctx.fillStyle = m.flash > 0 ? '#ffffff' : '#322b26';
+      ctx.fillStyle = m.flash > 0 ? '#ffffff' : (m.kind === 'archer' ? '#2c1f30' : '#322b26');
       ctx.beginPath();
       ctx.arc(cx, m.y + 11, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#d4c6ad';
       ctx.fillRect(f < 0 ? cx - 6 : cx, m.y + 8, 6, 6);
-      ctx.fillStyle = m.state === 'windup' ? '#ff4422' : '#c43a24';
+      ctx.fillStyle = m.state === 'windup' ? '#ff4422' : (m.kind === 'archer' ? '#d978ff' : '#c43a24');
       ctx.fillRect(f < 0 ? cx - 5 : cx + 2, m.y + 10, 3, 2);
 
-      ctx.save();
-      ctx.translate(cx + f * 6, m.y + 24);
-      if (f < 0) ctx.scale(-1, 1);
-      const ang = m.state === 'windup' ? -1.1 : m.state === 'attack' ? 1.15 : 0.35;
-      ctx.rotate(ang);
-      ctx.fillStyle = '#8b95a3';
-      ctx.fillRect(0, -2, 22, 3.5);
-      ctx.fillStyle = '#6e5236';
-      ctx.fillRect(-3, -5, 3, 10);
-      ctx.restore();
+      if (m.kind === 'archer') {
+        // Curved medieval shortbow drawn during windup
+        ctx.save();
+        ctx.translate(cx + f * 9, m.y + 22);
+        if (f < 0) ctx.scale(-1, 1);
+        ctx.strokeStyle = '#9c7140';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-2, -11);
+        ctx.quadraticCurveTo(8, 0, -2, 11);
+        ctx.stroke();
+        ctx.strokeStyle = m.state === 'windup' ? '#ff7a52' : '#d6cbb5';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-2, -11);
+        ctx.lineTo(m.state === 'windup' ? -9 : -2, 0);
+        ctx.lineTo(-2, 11);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.translate(cx + f * 6, m.y + 24);
+        if (f < 0) ctx.scale(-1, 1);
+        const ang = m.state === 'windup' ? -1.1 : m.state === 'attack' ? 1.15 : 0.35;
+        ctx.rotate(ang);
+        ctx.fillStyle = '#8b95a3';
+        ctx.fillRect(0, -2, 22, 3.5);
+        ctx.fillStyle = '#6e5236';
+        ctx.fillRect(-3, -5, 3, 10);
+        ctx.restore();
+      }
+
+      // Heavy iron tower shield protecting frontal side of Shield Knights (until shattered!)
+      if (m.shielded) {
+        const sx = f > 0 ? m.x + m.w - 4 : m.x - 4;
+        ctx.fillStyle = '#364152';
+        ctx.fillRect(sx, m.y + 12, 8, 28);
+        ctx.strokeStyle = '#8ef7ff';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(sx, m.y + 12, 8, 28);
+      }
 
       if (m.hp < m.maxHp) {
         ctx.fillStyle = '#14100f';
@@ -4130,12 +4659,138 @@
     drawBossTauntLaugh(ctx, state, cx, s.y - 20);
   }
 
+  function drawVoidBoss(ctx, state) {
+    const s = state.sentinel;
+    const p2 = s.phase >= 2;
+    if (s.blinkHidden) {
+      // Telegraph portal ring where the Void Sovereign is about to materialize for backstab!
+      const tx = s.blinkTargetX + s.w / 2;
+      const ty = 342;
+      const pulse = 0.5 + Math.sin(state.time * 32) * 0.4;
+      ctx.save();
+      ctx.strokeStyle = `rgba(225, 118, 255, ${pulse + 0.25})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(tx, ty, 24, 44, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(175, 42, 215, ${0.22 * pulse})`;
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    const cx = s.x + s.w / 2;
+    const f = s.facing;
+    const windup = s.state === 'windup';
+    const taunting = state.status === 'defeat';
+    const hover = Math.sin(state.time * (p2 ? 9 : 5)) * 4;
+    const pulse = 0.72 + Math.sin(state.time * 10) * 0.28;
+
+    // Crimson-violet eclipse aura
+    const aura = ctx.createRadialGradient(cx, s.y + 52, 10, cx, s.y + 52, p2 ? 96 : 74);
+    aura.addColorStop(0, p2 ? `rgba(255, 68, 128, ${0.42 * pulse})` : `rgba(178, 86, 255, ${0.34 * pulse})`);
+    aura.addColorStop(0.55, 'rgba(98, 24, 155, 0.16)');
+    aura.addColorStop(1, 'rgba(30, 6, 48, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, s.y + 52, p2 ? 96 : 74, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Shadowy Eclipse Wings in Phase 2 Berserker
+    if (p2) {
+      const flap = Math.sin(state.time * 11) * 10;
+      ctx.fillStyle = 'rgba(28, 10, 42, 0.9)';
+      ctx.strokeStyle = '#ff4d82';
+      ctx.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx, s.y + 38 + hover);
+        ctx.lineTo(cx + side * 62, s.y + 6 + flap);
+        ctx.lineTo(cx + side * 46, s.y + 56 + flap * 0.4);
+        ctx.lineTo(cx + side * 14, s.y + 64);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Floating tattered obsidian-violet sovereign robe & armored torso
+    ctx.fillStyle = s.flash > 0 ? '#ffffff' : '#14091d';
+    ctx.beginPath();
+    ctx.moveTo(cx - 24, s.y + 26 + hover);
+    ctx.lineTo(cx + 24, s.y + 26 + hover);
+    ctx.lineTo(cx + 30, s.y + s.h - 4);
+    ctx.lineTo(cx + 8, s.y + s.h - 14);
+    ctx.lineTo(cx - 8, s.y + s.h - 4);
+    ctx.lineTo(cx - 30, s.y + s.h - 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = p2 ? '#ff4d82' : '#9c52d9';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Glowing eclipse sigil on chest
+    ctx.strokeStyle = p2 ? '#ff5c8a' : '#d68cff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, s.y + 50 + hover, 9, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Horned obsidian helm & eclipse halo crown
+    ctx.fillStyle = s.flash > 0 ? '#ffffff' : '#1b0d26';
+    ctx.beginPath();
+    ctx.arc(cx, s.y + 18 + hover, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ff4d82';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, s.y + 10 + hover); ctx.lineTo(cx - 20, s.y - 10 + hover);
+    ctx.moveTo(cx + 12, s.y + 10 + hover); ctx.lineTo(cx + 20, s.y - 10 + hover);
+    ctx.stroke();
+    ctx.fillStyle = p2 ? '#ff3868' : '#e39bff';
+    ctx.fillRect(cx + f * 3 - 5, s.y + 16 + hover, 4, 3);
+    ctx.fillRect(cx + f * 3 + 2, s.y + 16 + hover, 4, 3);
+
+    // Shadow-forged Eclipse Greatsword + crescent slash ribbon
+    const atkProg = s.state === 'attack' ? clamp(1 - s.timer / (s.attackDur || 0.18), 0, 1) : 0;
+    const atkEase = 1 - Math.pow(1 - atkProg, 2.2);
+    ctx.save();
+    ctx.translate(cx + f * 6, s.y + 48 + hover);
+    if (f < 0) ctx.scale(-1, 1);
+    let ang = 0.25;
+    if (taunting) ang = 0;
+    else if (windup) ang = s.comboStep === 2 ? 1.3 : -1.2;
+    else if (s.state === 'attack') ang = s.comboStep === 2 ? 1.3 - atkEase * 2.6 : -1.2 + atkEase * 2.55;
+    ctx.rotate(ang);
+    ctx.fillStyle = '#200f2e';
+    ctx.fillRect(-3.5, -72, 7, 78);
+    ctx.strokeStyle = p2 ? '#ff4d82' : '#d68cff';
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(-3.5, -72, 7, 78);
+    ctx.fillStyle = '#ff6b98';
+    ctx.fillRect(-10, -2, 20, 4);
+    ctx.restore();
+
+    if (s.state === 'attack' && s.attackType === 'combo') {
+      const fade = 1 - atkProg * 0.65;
+      const curA = s.comboStep === 2 ? 1.25 - atkEase * 2.55 : -1.2 + atkEase * 2.5;
+      const tailA = s.comboStep === 2 ? Math.min(1.25, curA + 1.3) : Math.max(-1.2, curA - 1.3);
+      ctx.save();
+      ctx.translate(cx + f * 8, s.y + 48 + hover);
+      if (f < 0) ctx.scale(-1, 1);
+      drawSlashRibbon(ctx, 84, 26, tailA, curA, `rgba(195, 72, 255, ${fade * 0.85})`, `rgba(255, 118, 165, ${fade * 0.95})`);
+      ctx.restore();
+    }
+    drawBossTauntLaugh(ctx, state, cx, s.y - 20);
+  }
+
   function drawSentinel(ctx, state) {
     const s = state.sentinel;
     if (!s.alive) return;
     if (s.state === 'fakeout') {
-      // Collapsed motionless silhouette for BOTH bosses -> eyes ignite + pulsing DANGER BLAST RING ("¡ALÉJATE!")!
+      // Collapsed motionless silhouette for ALL bosses -> eyes ignite + pulsing DANGER BLAST RING ("¡ALÉJATE!")!
       const isStorm = s.kind === 'storm';
+      const isVoid = s.kind === 'void';
       const cx = s.x + s.w / 2;
       const baseY = s.y + s.h;
       const shakeX = s.eyesLit ? (Math.random() - 0.5) * 4.5 : 0;
@@ -4198,6 +4853,10 @@
         ctx.fillRect(hx + 2, hy - 2.5, 4, 3);
         ctx.fillRect(hx - 1.5, hy - 8, 3, 2.5);
       }
+      return;
+    }
+    if (s.kind === 'void') {
+      drawVoidBoss(ctx, state);
       return;
     }
     if (s.kind === 'storm') {
@@ -4731,6 +5390,7 @@
     const r = state.relic;
     if (!r.active) return;
     const isStorm = r.kind === 'storm';
+    const isEclipse = r.kind === 'eclipse';
     const bob = r.descending ? 0 : Math.sin(state.time * 5) * 5;
     const cx = r.x + r.w / 2;
     const cy = r.y + r.h / 2 + bob;
@@ -4738,29 +5398,29 @@
     const beamAlpha = r.descending ? 0.42 : 0.16;
     const beamW = r.descending ? 44 : 26;
     const beam = ctx.createLinearGradient(cx - beamW / 2, 0, cx + beamW / 2, 0);
-    beam.addColorStop(0, isStorm ? 'rgba(90, 220, 255, 0)' : 'rgba(255, 168, 52, 0)');
-    beam.addColorStop(0.5, isStorm ? `rgba(175, 245, 255, ${beamAlpha})` : `rgba(255, 224, 128, ${beamAlpha})`);
-    beam.addColorStop(1, isStorm ? 'rgba(90, 220, 255, 0)' : 'rgba(255, 168, 52, 0)');
+    beam.addColorStop(0, isEclipse ? 'rgba(195, 72, 255, 0)' : isStorm ? 'rgba(90, 220, 255, 0)' : 'rgba(255, 168, 52, 0)');
+    beam.addColorStop(0.5, isEclipse ? `rgba(232, 138, 255, ${beamAlpha})` : isStorm ? `rgba(175, 245, 255, ${beamAlpha})` : `rgba(255, 224, 128, ${beamAlpha})`);
+    beam.addColorStop(1, isEclipse ? 'rgba(195, 72, 255, 0)' : isStorm ? 'rgba(90, 220, 255, 0)' : 'rgba(255, 168, 52, 0)');
     ctx.fillStyle = beam;
     ctx.fillRect(cx - beamW / 2, 0, beamW, r.targetY + r.h + 10);
 
     const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, r.descending ? 44 : 34);
-    glow.addColorStop(0, isStorm ? 'rgba(235, 252, 255, 0.96)' : 'rgba(255, 244, 175, 0.95)');
-    glow.addColorStop(0.45, isStorm ? 'rgba(82, 220, 255, 0.8)' : 'rgba(255, 118, 24, 0.78)');
-    glow.addColorStop(1, isStorm ? 'rgba(20, 120, 255, 0)' : 'rgba(255, 50, 0, 0)');
+    glow.addColorStop(0, isEclipse ? 'rgba(255, 225, 255, 0.96)' : isStorm ? 'rgba(235, 252, 255, 0.96)' : 'rgba(255, 244, 175, 0.95)');
+    glow.addColorStop(0.45, isEclipse ? 'rgba(205, 68, 255, 0.82)' : isStorm ? 'rgba(82, 220, 255, 0.8)' : 'rgba(255, 118, 24, 0.78)');
+    glow.addColorStop(1, isEclipse ? 'rgba(120, 18, 185, 0)' : isStorm ? 'rgba(20, 120, 255, 0)' : 'rgba(255, 50, 0, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(cx, cy, r.descending ? 44 : 34, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = isStorm ? '#5ce8ff' : '#ff6a1a';
+    ctx.fillStyle = isEclipse ? '#d66bff' : isStorm ? '#5ce8ff' : '#ff6a1a';
     ctx.beginPath();
     ctx.moveTo(cx, cy - 16);
     ctx.quadraticCurveTo(cx + 12, cy + 2, cx, cy + 12);
     ctx.quadraticCurveTo(cx - 12, cy + 2, cx, cy - 16);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = isStorm ? '#ffffff' : '#fff3b0';
+    ctx.fillStyle = (isStorm || isEclipse) ? '#ffffff' : '#fff3b0';
     ctx.beginPath();
     ctx.arc(cx, cy + 2, 5, 0, Math.PI * 2);
     ctx.fill();
@@ -4807,6 +5467,24 @@
         ctx.beginPath();
         ctx.moveTo(-11, 0); ctx.lineTo(-14, -4);
         ctx.moveTo(-11, 0); ctx.lineTo(-14, 4);
+        ctx.stroke();
+        ctx.restore();
+      } else if (pr.kind === 'voidWave') {
+        const cx = pr.x + pr.w / 2;
+        const cy = pr.y + pr.h / 2;
+        const dir = pr.vx >= 0 ? 1 : -1;
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (dir < 0) ctx.scale(-1, 1);
+        ctx.fillStyle = 'rgba(186, 66, 255, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(-6, -16);
+        ctx.quadraticCurveTo(14, 0, -6, 16);
+        ctx.quadraticCurveTo(4, 0, -6, -16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ff7da8';
+        ctx.lineWidth = 2;
         ctx.stroke();
         ctx.restore();
       } else if (pr.kind === 'bolt') {
@@ -4976,7 +5654,7 @@
     ctx.fillStyle = '#b8aa95';
     ctx.font = '11px system-ui, sans-serif';
     const room = getRoom(state);
-    ctx.fillText(`ARMADURA NIV. ${p.armorTier + 1} · SALA ${state.roomIndex + 1}/3 (${room.name})`, 24, 54);
+    ctx.fillText(`ARMADURA NIV. ${p.armorTier + 1} · SALA ${state.roomIndex + 1}/${ROOMS.length} (${room.name})`, 24, 54);
 
     drawActionBadges(ctx, state, audio);
 
@@ -5018,12 +5696,14 @@
       if (!s.eyesLit) {
         ctx.save();
         ctx.textAlign = 'center';
-        ctx.fillStyle = s.kind === 'storm' ? 'rgba(165, 240, 255, 0.92)' : 'rgba(245, 224, 162, 0.9)';
+        ctx.fillStyle = s.kind === 'void' ? 'rgba(232, 160, 255, 0.94)' : s.kind === 'storm' ? 'rgba(165, 240, 255, 0.92)' : 'rgba(245, 224, 162, 0.9)';
         ctx.font = 'bold 28px Georgia, serif';
         ctx.fillText(
-          s.kind === 'storm'
-            ? (s.phase === 3 ? '¿POR FIN HA CAÍDO...?' : s.phase === 2 ? 'TEMPESTAD DERROTADA...' : 'SEÑOR DEL RAYO DERROTADO')
-            : 'CABALLERO DERROTADO',
+          s.kind === 'void'
+            ? 'SOBERANO DEL VACÍO DERROTADO'
+            : s.kind === 'storm'
+              ? (s.phase === 3 ? '¿POR FIN HA CAÍDO...?' : s.phase === 2 ? 'TEMPESTAD DERROTADA...' : 'SEÑOR DEL RAYO DERROTADO')
+              : 'CABALLERO DERROTADO',
           W / 2,
           H / 2 - 48
         );
@@ -5034,43 +5714,50 @@
       const bx = (W - bw) / 2;
       const by = H - 30;
       const isStorm = s.kind === 'storm';
+      const isVoid = s.kind === 'void';
       const isFinalStorm = isStorm && s.phase === 4;
       ctx.fillStyle = 'rgba(14, 11, 10, 0.8)';
       ctx.fillRect(bx - 4, by - 4, bw + 8, 18);
-      ctx.fillStyle = isStorm
-        ? (isFinalStorm ? (Math.sin(state.time * 24) > 0 ? '#ffffff' : '#7ef7ff') : s.berserk ? '#6bf4ff' : '#38c8ff')
-        : (s.berserk ? '#ff2a2a' : '#c43e1b');
+      ctx.fillStyle = isVoid
+        ? (s.berserk ? '#ff3d73' : '#b852ff')
+        : isStorm
+          ? (isFinalStorm ? (Math.sin(state.time * 24) > 0 ? '#ffffff' : '#7ef7ff') : s.berserk ? '#6bf4ff' : '#38c8ff')
+          : (s.berserk ? '#ff2a2a' : '#c43e1b');
       ctx.fillRect(bx, by, bw * (s.hp / s.maxHp), 10);
-      ctx.strokeStyle = isFinalStorm ? '#ffffff' : (isStorm ? '#295d7a' : (s.berserk ? '#992020' : '#573628'));
+      ctx.strokeStyle = isVoid ? '#592075' : isFinalStorm ? '#ffffff' : (isStorm ? '#295d7a' : (s.berserk ? '#992020' : '#573628'));
       ctx.strokeRect(bx, by, bw, 10);
-      ctx.fillStyle = isFinalStorm ? '#ffffff' : (isStorm ? '#ccf5ff' : (s.berserk ? '#ffcccc' : '#e5d4be'));
+      ctx.fillStyle = isVoid ? '#f2ccff' : isFinalStorm ? '#ffffff' : (isStorm ? '#ccf5ff' : (s.berserk ? '#ffcccc' : '#e5d4be'));
       ctx.font = '12px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.fillText(
-        isStorm
-          ? (s.phase === 4
-              ? 'COLAPSO DEL RAYO — REVIVIDA 3/3 (DAÑO x2)'
-              : s.phase === 3
-                ? 'TORMENTA IMPLACABLE — REVIVIDA 2/3'
-                : s.phase === 2
-                  ? 'TEMPESTAD DEL RAYO — REVIVIDA 1/3'
-                  : 'SEÑOR DEL RAYO — FASE I')
-          : (s.berserk ? 'ABOMINACIÓN DE LAS CENIZAS — BERSERKER' : 'CABALLERO DE LAS CENIZAS — FASE I'),
+        isVoid
+          ? (s.berserk ? 'SOBERANO DEL ECLIPSE — BERSERKER' : 'SOBERANO DEL VACÍO — FASE I')
+          : isStorm
+            ? (s.phase === 4
+                ? 'COLAPSO DEL RAYO — REVIVIDA 3/3 (DAÑO x2)'
+                : s.phase === 3
+                  ? 'TORMENTA IMPLACABLE — REVIVIDA 2/3'
+                  : s.phase === 2
+                    ? 'TEMPESTAD DEL RAYO — REVIVIDA 1/3'
+                    : 'SEÑOR DEL RAYO — FASE I')
+            : (s.berserk ? 'ABOMINACIÓN DE LAS CENIZAS — BERSERKER' : 'CABALLERO DE LAS CENIZAS — FASE I'),
         W / 2,
         by - 8
       );
     } else if (state.status === 'playing') {
       const remGuards = state.minions.filter((m) => m.alive).length + state.minionQueue;
-      ctx.fillStyle = state.relic.active ? (state.relic.kind === 'storm' ? '#9be8ff' : '#ffae42') : '#f5d993';
+      ctx.fillStyle = state.relic.active
+        ? (state.relic.kind === 'eclipse' ? '#e39bff' : state.relic.kind === 'storm' ? '#9be8ff' : '#ffae42')
+        : '#f5d993';
       ctx.font = 'bold 13px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.fillText(
         state.swordPickup.active
           ? 'AVANZA Y TOMA LA ESPADA EN LA PIEDRA PARA EQUIPAR TU ARMADURA'
           : remGuards > 0
-            ? `ANTESALA · DERROTA A LOS GUARDIAS RESTANTES (${remGuards})`
+            ? `${room.name} · ENEMIGOS RESTANTES (${remGuards})`
             : state.relic.active
-              ? (state.relic.kind === 'storm' ? 'RECOGE LA RELIQUIA DE TORMENTA' : 'RECOGE LA LLAMA DEL CABALLERO')
+              ? (state.relic.kind === 'eclipse' ? 'RECOGE LA RELIQUIA DEL ECLIPSE' : state.relic.kind === 'storm' ? 'RECOGE LA RELIQUIA DE TORMENTA' : 'RECOGE LA LLAMA DEL CABALLERO')
               : (state.roomIndex < ROOMS.length - 1 ? 'RASTRILLO ABIERTO → AVANZA A LA SIGUIENTE SALA' : 'RASTRILLO FINAL ABIERTO → CRUZA PARA LA VICTORIA'),
         W / 2,
         34

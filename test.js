@@ -363,10 +363,100 @@ function run(state, frames, overrides = {}) {
   run(sr, 6);
   assert.strictEqual(sr.minions[0].hp, mHp0 - 2, 'Electric Roll should zap enemies for 2 damage');
 
+  // Crossing Room 2 portcullis now enters Room 3 (Catacumbas de Obsidiana) where you use Electric Roll vs Shield Knights!
   s.player.x = ROOMS[2].door.x + 8;
   s.player.y = ROOMS[2].door.y + 40;
   step(s, IDLE, FIXED_DT, null);
-  assert.strictEqual(s.status, 'victory', 'crossing Room 2 final portcullis wins the game');
+  assert.strictEqual(s.roomIndex, 3, 'crossing Room 2 portcullis advances to Room 3 Catacombs');
+  assert.strictEqual(s.player.hasStormRelic, true, 'Storm Relic carries into Room 3');
+  const shieldKnight = s.minions.find((m) => m.kind === 'shield');
+  const archer = s.minions.find((m) => m.kind === 'archer');
+  assert(shieldKnight && shieldKnight.shielded, 'Room 3 spawns shielded knights');
+  assert(archer, 'Room 3 spawns elevated skeletal archers');
+
+  // Frontal normal sword hit bounces off Shield Knight's shield!
+  s.player.invuln = 5;
+  s.player.fireTimer = 0;
+  s.player.facing = 1;
+  shieldKnight.facing = -1;
+  const skHp0 = shieldKnight.hp;
+  s.player.x = shieldKnight.x - 32;
+  s.player.y = 350;
+  s.player.slashCd = 0;
+  step(s, { ...IDLE, slashPressed: true }, FIXED_DT, null);
+  assert.strictEqual(shieldKnight.shielded, true, 'frontal normal sword should be blocked by shield');
+  assert.strictEqual(shieldKnight.hp, skHp0, 'blocked hit deals 0 damage');
+
+  // Electric Roll shatters the shield and damages the Shield Knight!
+  s.player.rollCd = 0;
+  s.player.x = shieldKnight.x - 24;
+  s.player.facing = 1;
+  step(s, { ...IDLE, dashPressed: true }, FIXED_DT, null);
+  run(s, 6);
+  assert.strictEqual(shieldKnight.shielded, false, 'Electric Roll shatters Shield Knight shield');
+  assert(shieldKnight.hp < skHp0, 'Electric Roll damages Shield Knight');
+
+  // Clear Room 3 enemies -> open portcullis -> enter Room 4 (Santuario del Eclipse — Boss 3 Void Sovereign!)
+  s.minionQueue = 0;
+  for (const m of s.minions) {
+    if (!m.alive) continue;
+    m.shielded = false;
+    m.hp = 1;
+    s.player.invuln = 5;
+    s.player.x = m.x - 30;
+    s.player.y = m.y + 8;
+    s.player.facing = 1;
+    s.player.slashCd = 0;
+    s.hitstop = 0;
+    step(s, { ...IDLE, slashPressed: true }, FIXED_DT, null);
+    run(s, 24);
+  }
+  assert.strictEqual(s.doorOpen, true, 'clearing Room 3 Catacombs opens portcullis to Room 4');
+  s.player.x = ROOMS[3].door.x + 8;
+  s.player.y = ROOMS[3].door.y + 40;
+  step(s, IDLE, FIXED_DT, null);
+  assert.strictEqual(s.roomIndex, 4, 'crossing Room 3 portcullis enters Room 4 Eclipse Sanctuary');
+  assert.strictEqual(s.sentinel.kind, 'void', 'Room 4 spawns Boss 3 Void Sovereign');
+
+  // Defeat Void Sovereign Phase 1 -> Fakeout -> Phase 2 Eclipse Berserker -> Eclipse Relic -> Armor Tier 4 -> VICTORY!
+  s.sentinel.hp = 1;
+  s.sentinel.blinkHidden = false;
+  s.player.invuln = 6;
+  s.player.x = s.sentinel.x - 34;
+  s.player.y = 350;
+  s.player.facing = 1;
+  s.player.slashCd = 0;
+  s.hitstop = 0;
+  step(s, { ...IDLE, slashPressed: true }, FIXED_DT, null);
+  assert.strictEqual(s.sentinel.state, 'fakeout', 'Void Sovereign Phase 1 enters fakeout');
+  s.player.x = 120;
+  run(s, 180);
+  assert.strictEqual(s.sentinel.phase, 2, 'Void Sovereign enters Phase 2 Eclipse Berserker');
+  run(s, 80);
+
+  s.sentinel.hp = 1;
+  s.sentinel.blinkHidden = false;
+  s.player.invuln = 6;
+  s.player.x = s.sentinel.x - 34;
+  s.player.y = 350;
+  s.player.facing = 1;
+  s.player.slashCd = 0;
+  s.hitstop = 0;
+  step(s, { ...IDLE, slashPressed: true }, FIXED_DT, null);
+  assert.strictEqual(s.sentinel.alive, false, 'Void Sovereign defeated on Phase 2');
+  assert.strictEqual(s.relic.kind, 'eclipse', 'Void Sovereign drops Eclipse Relic');
+  run(s, 100);
+  s.player.x = s.relic.x;
+  s.player.y = s.relic.y - 10;
+  step(s, IDLE, FIXED_DT, null);
+  run(s, 140);
+  assert.strictEqual(s.player.armorTier, 3, 'Eclipse Relic upgrades hero to Armor Tier 4 (index 3)');
+  assert.strictEqual(s.doorOpen, true);
+
+  s.player.x = ROOMS[4].door.x + 8;
+  s.player.y = ROOMS[4].door.y + 40;
+  step(s, IDLE, FIXED_DT, null);
+  assert.strictEqual(s.status, 'victory', 'crossing Room 4 final portcullis wins the 5-room campaign');
   assert(s.run.time > 0, 'campaign run timer tracks total time across rooms');
   assert(s.run.hitsTaken >= 1, 'campaign tracks hits taken');
   assert(s.run.finalRank && ['SSS', 'SS', 'S', 'A', 'B'].includes(s.run.finalRank.rank), 'victory computes final campaign rank');
