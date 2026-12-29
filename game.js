@@ -6,9 +6,9 @@
   const FIXED_DT = 1 / 60;
 
   // Optional gothic painted backdrops (browser-only; graceful procedural fallback while loading)
-  const BACKDROPS = { castle: null, storm: null };
+  const BACKDROPS = { castle: null, storm: null, eclipse: null };
   if (typeof Image !== 'undefined') {
-    for (const [key, src] of [['castle', 'bg_castle.jpg'], ['storm', 'bg_storm.jpg']]) {
+    for (const [key, src] of [['castle', 'bg_castle.jpg'], ['storm', 'bg_storm.jpg'], ['eclipse', 'bg_eclipse.jpg']]) {
       const img = new Image();
       img.decoding = 'async';
       img.src = src;
@@ -658,8 +658,8 @@
         vx: 0, vy: 0,
         facing: -1,
         grounded: true,
-        hp: isVoid ? 26 : isStorm ? 20 : 22,
-        maxHp: isVoid ? 26 : isStorm ? 20 : 22,
+        hp: isVoid ? 24 : isStorm ? 20 : 22,
+        maxHp: isVoid ? 24 : isStorm ? 20 : 22,
         damageStage: 0,
         state: 'idle',
         attackType: 'combo',
@@ -1842,7 +1842,7 @@
           s.timer = s.phase >= 3 ? 0.95 : 1.2;
           const isFinalStorm = isStorm && s.phase === 4;
           // Final Storm revival (3rd revive = Phase 4): glass cannon (12 HP, hits twice as hard & ultra-fast!)
-          s.maxHp = isVoid ? 30 : isStorm ? (s.phase === 2 ? 22 : s.phase === 3 ? 20 : 12) : 26;
+          s.maxHp = isVoid ? 26 : isStorm ? (s.phase === 2 ? 22 : s.phase === 3 ? 20 : 12) : 26;
           s.hp = 1;
           s.w = isVoid ? 76 : isStorm ? 76 : 74;
           s.h = 114;
@@ -2524,42 +2524,45 @@
     const room = getRoom(state);
 
     if (room.theme === 'eclipse') {
-      // Room 4: Eclipse Sanctuary — giant blood-red & violet solar eclipse over ruined obsidian hall
+      // Room 4: Eclipse Sanctuary — painted obsidian eclipse hall with subtle parallax & fallback
       const flash = state.flashSky;
-      const bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, flash > 0.1 ? '#361533' : '#09040d');
-      bg.addColorStop(0.55, flash > 0.1 ? '#4a1b3d' : '#16091e');
-      bg.addColorStop(1, '#0b050e');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
+      const hasArt = drawBackdropImage(ctx, BACKDROPS.eclipse, state, flash > 0.1 ? 0.16 : 0.3);
+      if (!hasArt) {
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, flash > 0.1 ? '#361533' : '#09040d');
+        bg.addColorStop(0.55, flash > 0.1 ? '#4a1b3d' : '#16091e');
+        bg.addColorStop(1, '#0b050e');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
 
-      // Giant solar eclipse in center sky (blood-crimson & violet corona around pure black sun)
-      const ex = W / 2 - ((state.player.x / W) - 0.5) * 20;
-      const ey = 148;
-      const ep = 0.88 + Math.sin(state.time * 3.5) * 0.12;
-      const corona = ctx.createRadialGradient(ex, ey, 42, ex, ey, 165);
-      corona.addColorStop(0, `rgba(255, 62, 108, ${0.72 * ep})`);
-      corona.addColorStop(0.35, `rgba(168, 42, 220, ${0.34 * ep})`);
-      corona.addColorStop(1, 'rgba(60, 10, 90, 0)');
-      ctx.fillStyle = corona;
-      ctx.beginPath();
-      ctx.arc(ex, ey, 165, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#050208';
-      ctx.beginPath();
-      ctx.arc(ex, ey, 48, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ff6b8f';
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
+        // Giant solar eclipse in center sky (procedural fallback)
+        const ex = W / 2 - ((state.player.x / W) - 0.5) * 20;
+        const ey = 148;
+        const ep = 0.88 + Math.sin(state.time * 3.5) * 0.12;
+        const corona = ctx.createRadialGradient(ex, ey, 42, ex, ey, 165);
+        corona.addColorStop(0, `rgba(255, 62, 108, ${0.72 * ep})`);
+        corona.addColorStop(0.35, `rgba(168, 42, 220, ${0.34 * ep})`);
+        corona.addColorStop(1, 'rgba(60, 10, 90, 0)');
+        ctx.fillStyle = corona;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 165, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#050208';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ff6b8f';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
 
-      // Ruined obsidian gothic columns framing the Eclipse Sanctuary
-      for (const px of [58, 225, 690, 860]) {
-        ctx.fillStyle = '#110817';
-        ctx.fillRect(px, 0, 44, 390);
-        ctx.strokeStyle = '#2d163d';
-        ctx.lineWidth = 1.6;
-        ctx.strokeRect(px, 0, 44, 390);
+        // Ruined obsidian gothic columns framing the Eclipse Sanctuary
+        for (const px of [58, 225, 690, 860]) {
+          ctx.fillStyle = '#110817';
+          ctx.fillRect(px, 0, 44, 390);
+          ctx.strokeStyle = '#2d163d';
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(px, 0, 44, 390);
+        }
       }
 
       // Drifting violet-crimson sanctuary mist
@@ -3071,93 +3074,6 @@
     }
 
     // Room 2: Gothic stairwell archway emerging onto the left side of the stormy rooftop
-    if (room.theme === 'eclipse') {
-      // Room 4: Eclipse Sanctuary — giant blood-red & violet solar eclipse over ruined obsidian hall
-      const flash = state.flashSky;
-      const bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, flash > 0.1 ? '#361533' : '#09040d');
-      bg.addColorStop(0.55, flash > 0.1 ? '#4a1b3d' : '#16091e');
-      bg.addColorStop(1, '#0b050e');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-
-      // Giant solar eclipse in center sky (blood-crimson & violet corona around pure black sun)
-      const ex = W / 2 - ((state.player.x / W) - 0.5) * 20;
-      const ey = 148;
-      const ep = 0.88 + Math.sin(state.time * 3.5) * 0.12;
-      const corona = ctx.createRadialGradient(ex, ey, 42, ex, ey, 165);
-      corona.addColorStop(0, `rgba(255, 62, 108, ${0.72 * ep})`);
-      corona.addColorStop(0.35, `rgba(168, 42, 220, ${0.34 * ep})`);
-      corona.addColorStop(1, 'rgba(60, 10, 90, 0)');
-      ctx.fillStyle = corona;
-      ctx.beginPath();
-      ctx.arc(ex, ey, 165, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#050208';
-      ctx.beginPath();
-      ctx.arc(ex, ey, 48, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ff6b8f';
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
-
-      // Ruined obsidian gothic columns framing the Eclipse Sanctuary
-      for (const px of [58, 225, 690, 860]) {
-        ctx.fillStyle = '#110817';
-        ctx.fillRect(px, 0, 44, 390);
-        ctx.strokeStyle = '#2d163d';
-        ctx.lineWidth = 1.6;
-        ctx.strokeRect(px, 0, 44, 390);
-      }
-
-      // Drifting violet-crimson sanctuary mist
-      ctx.fillStyle = 'rgba(98, 30, 132, 0.16)';
-      for (let i = 0; i < 5; i++) {
-        const fx = ((i * 220 + state.time * 14) % (W + 240)) - 120;
-        ctx.beginPath();
-        ctx.ellipse(fx, 355 + (i % 2) * 18, 155, 30, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Violet-crimson eclipse braziers
-      for (const tc of room.torches) {
-        const flick = Math.sin(state.time * 16 + tc.x) * 3.5;
-        const glow = ctx.createRadialGradient(tc.x, tc.y, 2, tc.x, tc.y, 118 + flick);
-        glow.addColorStop(0, 'rgba(225, 110, 255, 0.44)');
-        glow.addColorStop(0.45, 'rgba(185, 36, 98, 0.18)');
-        glow.addColorStop(1, 'rgba(80, 10, 120, 0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(tc.x, tc.y, 122, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#22142b';
-        ctx.fillRect(tc.x - 4, tc.y + 6, 8, 18);
-        ctx.fillStyle = '#e07dff';
-        ctx.beginPath();
-        ctx.arc(tc.x, tc.y, 5 + flick * 0.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(tc.x, tc.y - 1, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Floating crimson/violet eclipse motes
-      for (const e of state.embers) {
-        ctx.fillStyle = e.warm
-          ? `rgba(255, 84, 132, ${e.a + 0.25})`
-          : `rgba(196, 122, 255, ${e.a + 0.18})`;
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, e.r + 0.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (flash > 0.02) {
-        ctx.fillStyle = `rgba(220, 110, 255, ${flash * 0.3})`;
-        ctx.fillRect(0, 0, W, H);
-      }
-      return;
-    }
-
     if (room.theme === 'storm') {
       ctx.fillStyle = '#0b0e14';
       ctx.beginPath();
@@ -3315,6 +3231,13 @@
     ctx.stroke();
   }
 
+  function drawGroundShadow(ctx, cx, footY, rx, alpha = 0.55) {
+    ctx.fillStyle = `rgba(4, 3, 4, ${alpha})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, footY + 1, rx, Math.max(3, rx * 0.24), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function drawPlayer(ctx, state) {
     const p = state.player;
     if (state.status === 'defeat') return;
@@ -3326,6 +3249,11 @@
     const tier = p.armorTier;
     const fireOn = p.fireTimer > 0 || (p.ascendTimer > 0 && p.ascendBurst);
     const pulse = 0.7 + Math.sin(state.time * 5.5) * 0.3;
+
+    // Grounded contact shadow anchoring the Knight onto the stone floor
+    if (p.grounded && p.ascendTimer <= 0) {
+      drawGroundShadow(ctx, cx, p.y + p.h, 15, 0.58);
+    }
 
     // Ascension absorption & blazing fire metamorphosis VFX (vortex suction -> nova -> slow descent)
     if (p.ascendTimer > 0) {
@@ -3412,15 +3340,19 @@
       }
     }
 
-    // Subtle radiant light aura (expands at Tier 1+)
-    const auraRadius = 22 + tier * 15 + (fireOn ? 6 : 0);
+    // Subtle radiant light aura (expands at Tier 1+; Divine Eclipse gold-violet aura at Tier 4!)
+    const auraRadius = 22 + tier * 14 + (fireOn ? 6 : 0);
     const aura = ctx.createRadialGradient(cx, p.y + 19, 3, cx, p.y + 19, auraRadius);
     if (fireOn) {
-      aura.addColorStop(0, `rgba(255, 218, 128, ${0.26 * pulse})`);
-      aura.addColorStop(0.55, `rgba(255, 114, 28, ${0.16 * pulse})`);
+      aura.addColorStop(0, `rgba(255, 218, 128, ${0.28 * pulse})`);
+      aura.addColorStop(0.55, `rgba(255, 114, 28, ${0.18 * pulse})`);
       aura.addColorStop(1, 'rgba(255, 90, 15, 0)');
+    } else if (tier >= 3) {
+      aura.addColorStop(0, `rgba(255, 240, 210, ${0.34 * pulse})`);
+      aura.addColorStop(0.5, `rgba(210, 112, 255, ${0.18 * pulse})`);
+      aura.addColorStop(1, 'rgba(130, 42, 200, 0)');
     } else {
-      aura.addColorStop(0, `rgba(255, 244, 198, ${(0.1 + tier * 0.14) * pulse})`);
+      aura.addColorStop(0, `rgba(255, 244, 198, ${(0.1 + tier * 0.13) * pulse})`);
       aura.addColorStop(0.6, `rgba(220, 194, 124, ${(0.04 + tier * 0.08) * pulse})`);
       aura.addColorStop(1, 'rgba(220, 190, 120, 0)');
     }
@@ -4190,27 +4122,49 @@
       const f = m.facing;
       const step = Math.abs(m.vx) > 15 ? Math.sin(state.time * 14) * 3.5 : 0;
 
-      ctx.fillStyle = m.flash > 0 ? '#ffffff' : (m.kind === 'shield' ? '#1c222e' : m.kind === 'archer' ? '#251c29' : '#26201d');
+      // Grounded shadow + tattered cloak giving minions gothic depth
+      drawGroundShadow(ctx, cx, m.y + m.h, m.kind === 'shield' ? 17 : 14, 0.56);
+      ctx.fillStyle = m.kind === 'archer' ? '#24142b' : m.kind === 'shield' ? '#181e29' : '#261513';
+      ctx.beginPath();
+      ctx.moveTo(cx - f * 4, m.y + 16);
+      ctx.lineTo(cx - f * (13 + Math.abs(step)), m.y + 42);
+      ctx.lineTo(cx - f * 2, m.y + 39);
+      ctx.closePath();
+      ctx.fill();
+
+      // Armored torso with crisp dark outline & metallic rim
+      ctx.fillStyle = m.flash > 0 ? '#ffffff' : (m.kind === 'shield' ? '#202838' : m.kind === 'archer' ? '#2a1d30' : '#29221e');
       ctx.fillRect(m.x + 6, m.y + 16, m.w - 12, 20);
-      ctx.fillStyle = m.kind === 'shield' ? '#2c3547' : '#3d332c';
+      ctx.strokeStyle = m.kind === 'shield' ? '#586882' : m.kind === 'archer' ? '#6d4580' : '#4a3f37';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(m.x + 6, m.y + 16, m.w - 12, 20);
+
+      // Articulated legs
+      ctx.fillStyle = m.kind === 'shield' ? '#2f3a4f' : '#3d332c';
       ctx.fillRect(m.x + 7 + step, m.y + 35, 5, 13);
       ctx.fillRect(m.x + m.w - 12 - step, m.y + 35, 5, 13);
 
-      ctx.fillStyle = m.flash > 0 ? '#ffffff' : (m.kind === 'archer' ? '#2c1f30' : '#322b26');
+      // Hooded / helmeted skull with glowing eyes
+      ctx.fillStyle = m.flash > 0 ? '#ffffff' : (m.kind === 'archer' ? '#2c1c34' : m.kind === 'shield' ? '#252e3f' : '#322b26');
       ctx.beginPath();
-      ctx.arc(cx, m.y + 11, 8, 0, Math.PI * 2);
+      ctx.arc(cx, m.y + 11, 8.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#d4c6ad';
+      ctx.strokeStyle = '#090809';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#d8cbb2';
       ctx.fillRect(f < 0 ? cx - 6 : cx, m.y + 8, 6, 6);
-      ctx.fillStyle = m.state === 'windup' ? '#ff4422' : (m.kind === 'archer' ? '#d978ff' : '#c43a24');
-      ctx.fillRect(f < 0 ? cx - 5 : cx + 2, m.y + 10, 3, 2);
+      ctx.fillStyle = m.state === 'windup' ? '#ff552b' : (m.kind === 'archer' ? '#e38cff' : '#d63e28');
+      ctx.fillRect(f < 0 ? cx - 5 : cx + 2, m.y + 10, 3.2, 2.2);
 
       if (m.kind === 'archer') {
-        // Curved medieval shortbow drawn during windup
+        // Quiver + curved medieval shortbow drawn during windup
+        ctx.fillStyle = '#4f3622';
+        ctx.fillRect(cx - f * 8 - 2, m.y + 14, 4, 12);
         ctx.save();
         ctx.translate(cx + f * 9, m.y + 22);
         if (f < 0) ctx.scale(-1, 1);
-        ctx.strokeStyle = '#9c7140';
+        ctx.strokeStyle = '#a87b46';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.moveTo(-2, -11);
@@ -4230,21 +4184,29 @@
         if (f < 0) ctx.scale(-1, 1);
         const ang = m.state === 'windup' ? -1.1 : m.state === 'attack' ? 1.15 : 0.35;
         ctx.rotate(ang);
-        ctx.fillStyle = '#8b95a3';
+        ctx.fillStyle = '#9ea9b8';
         ctx.fillRect(0, -2, 22, 3.5);
-        ctx.fillStyle = '#6e5236';
+        ctx.fillStyle = '#dce6f2';
+        ctx.fillRect(2, -2, 18, 1.2);
+        ctx.fillStyle = '#7a5c3c';
         ctx.fillRect(-3, -5, 3, 10);
         ctx.restore();
       }
 
-      // Heavy iron tower shield protecting frontal side of Shield Knights (until shattered!)
+      // Heavy iron tower shield with metallic bevel & electric-hint trim (until shattered!)
       if (m.shielded) {
-        const sx = f > 0 ? m.x + m.w - 4 : m.x - 4;
-        ctx.fillStyle = '#364152';
-        ctx.fillRect(sx, m.y + 12, 8, 28);
+        const sx = f > 0 ? m.x + m.w - 4 : m.x - 5;
+        const shGrad = ctx.createLinearGradient(sx, m.y + 11, sx + 9, m.y + 40);
+        shGrad.addColorStop(0, '#5a6b85');
+        shGrad.addColorStop(0.5, '#2b3444');
+        shGrad.addColorStop(1, '#191f29');
+        ctx.fillStyle = shGrad;
+        ctx.fillRect(sx, m.y + 11, 9, 30);
         ctx.strokeStyle = '#8ef7ff';
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(sx, m.y + 12, 8, 28);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(sx, m.y + 11, 9, 30);
+        ctx.fillStyle = '#c2f6ff';
+        ctx.fillRect(sx + 3.5, m.y + 18, 2, 16);
       }
 
       if (m.hp < m.maxHp) {
@@ -4787,6 +4749,9 @@
   function drawSentinel(ctx, state) {
     const s = state.sentinel;
     if (!s.alive) return;
+    if (!s.blinkHidden && s.grounded) {
+      drawGroundShadow(ctx, s.x + s.w / 2, s.y + s.h, s.berserk ? 44 : 36, 0.64);
+    }
     if (s.state === 'fakeout') {
       // Collapsed motionless silhouette for ALL bosses -> eyes ignite + pulsing DANGER BLAST RING ("¡ALÉJATE!")!
       const isStorm = s.kind === 'storm';
