@@ -367,6 +367,9 @@ function run(state, frames, overrides = {}) {
   s.player.y = ROOMS[2].door.y + 40;
   step(s, IDLE, FIXED_DT, null);
   assert.strictEqual(s.status, 'victory', 'crossing Room 2 final portcullis wins the game');
+  assert(s.run.time > 0, 'campaign run timer tracks total time across rooms');
+  assert(s.run.hitsTaken >= 1, 'campaign tracks hits taken');
+  assert(s.run.finalRank && ['SSS', 'SS', 'S', 'A', 'B'].includes(s.run.finalRank.rank), 'victory computes final campaign rank');
 }
 
 // 9. Room 0 Antesala: grab Sword-in-Stone for armor -> timed reinforcements spawn -> defeat all guards -> Room 1

@@ -16,6 +16,39 @@
     }
   }
 
+  const RECORD_KEY = 'bastion_ceniza_best_v1';
+  function loadBestRecord() {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const raw = localStorage.getItem(RECORD_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed.bestTime === 'number' ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function saveBestRecord(rec) {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(RECORD_KEY, JSON.stringify(rec));
+    } catch (_) {}
+  }
+  function formatRunTime(sec) {
+    const t = Math.max(0, sec || 0);
+    const mins = Math.floor(t / 60);
+    const rem = t - mins * 60;
+    const whole = Math.floor(rem);
+    const tenths = Math.floor((rem - whole) * 10);
+    return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+  }
+  function computeFinalRank(run) {
+    if (run.hitsTaken === 0 && run.time <= 180) return { rank: 'SSS', color: '#ff4252', label: 'LEYENDA INTOCABLE' };
+    if (run.hitsTaken === 0) return { rank: 'SS', color: '#ff7038', label: 'SIN RECIBIR DAÑO' };
+    if (run.hitsTaken <= 1 && run.time <= 210) return { rank: 'S', color: '#ffae38', label: 'CABALLERO SUPREMO' };
+    if (run.hitsTaken <= 1 || run.time <= 220) return { rank: 'A', color: '#f2df74', label: 'MAESTRO DE LA LUZ' };
+    return { rank: 'B', color: '#9be8ff', label: 'SUPERVIVIENTE DEL BASTIÓN' };
+  }
+
   const ROOMS = [
     // Room 0: Antesala del Castillo (short onboarding hall: small lava jump + 2 skeletal guards)
     {
@@ -495,6 +528,9 @@
       minionSpawnTimer: 2.7,
       notice: { text: roomIndex === 0 ? 'TOMA LA ESPADA SAGRADA PARA FORJAR TU ARMADURA' : room.name, color: isStorm ? '#9be8ff' : '#f5de9e', timer: 1.9 },
       style: { hits: 0, score: 0, timer: 0, pop: 0 },
+      run: carry && carry.run
+        ? { ...carry.run }
+        : { time: 0, hitsTaken: 0, maxStyle: 0, finalRank: null, newRecord: false },
       btnFlash: { slash: 0, bow: 0, dash: 0, fire: 0 },
       player: {
         x: startX, y: startY, w: 22, h: 40,
@@ -575,6 +611,7 @@
       armorTier: state.player.armorTier,
       hasFireRelic: state.player.hasFireRelic,
       hasStormRelic: state.player.hasStormRelic,
+      run: { ...state.run },
     };
     const next = createState(nextIndex, carry);
     Object.assign(state, next);
@@ -678,6 +715,7 @@
     const p = state.player;
     if ((!lethalHazard && p.invuln > 0) || state.status !== 'playing') return false;
     p.hp = lethalHazard ? 0 : Math.max(0, p.hp - amount);
+    if (state.run) state.run.hitsTaken += 1;
     p.invuln = CFG.invulnTime;
     p.rollTimer = 0;
     p.bowDraw = 0;
@@ -1016,6 +1054,10 @@
       return;
     }
     if (state.status !== 'playing') return;
+    if (state.run) {
+      state.run.time += dt;
+      if (state.style.score > state.run.maxStyle) state.run.maxStyle = state.style.score;
+    }
 
     if (state.hitstop > 0) {
       state.hitstop = Math.max(0, state.hitstop - dt);
@@ -2122,6 +2164,15 @@
         advanceToRoom(state, state.roomIndex + 1, audio);
       } else {
         state.status = 'victory';
+        if (state.run) {
+          const rankInfo = computeFinalRank(state.run);
+          state.run.finalRank = rankInfo;
+          const prevBest = loadBestRecord();
+          if (!prevBest || state.run.time < prevBest.bestTime) {
+            state.run.newRecord = true;
+            saveBestRecord({ bestTime: state.run.time, bestRank: rankInfo.rank });
+          }
+        }
         if (audio) {
           audio.setMusic('none');
           audio.victory();
@@ -4888,6 +4939,13 @@
       ctx.fillStyle = `rgba(255, 232, 170, ${blink})`;
       ctx.font = 'bold 16px system-ui, sans-serif';
       ctx.fillText('PULSA ESPACIO, ENTER O HAZ CLIC PARA COMENZAR', W / 2, H / 2 + 66);
+
+      const best = loadBestRecord();
+      if (best) {
+        ctx.fillStyle = 'rgba(235, 210, 148, 0.85)';
+        ctx.font = 'bold 13px ui-monospace, SFMono-Regular, monospace';
+        ctx.fillText(`★ RÉCORD PERSONAL: ${formatRunTime(best.bestTime)}  ·  RANGO ${best.bestRank}`, W / 2, H / 2 + 104);
+      }
       return;
     }
 
@@ -4911,6 +4969,10 @@
     }
 
     ctx.textAlign = 'left';
+    ctx.fillStyle = '#e8d8b0';
+    ctx.font = 'bold 13px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText(formatRunTime(state.run ? state.run.time : 0), 112, 34);
+
     ctx.fillStyle = '#b8aa95';
     ctx.font = '11px system-ui, sans-serif';
     const room = getRoom(state);
@@ -5038,22 +5100,67 @@
     if (state.status !== 'playing') {
       const fade = state.status === 'defeat' ? clamp((state.defeatTimer - 0.55) / 0.75, 0, 1) : 1;
       if (fade > 0) {
-        ctx.fillStyle = `rgba(10, 8, 7, ${0.68 * fade})`;
+        ctx.fillStyle = `rgba(10, 8, 7, ${0.72 * fade})`;
         ctx.fillRect(0, 0, W, H);
         ctx.globalAlpha = fade;
         ctx.textAlign = 'center';
-        ctx.fillStyle = state.status === 'victory' ? '#f5d993' : '#e8532c';
-        ctx.font = 'bold 38px Georgia, serif';
-        ctx.fillText(state.status === 'victory' ? 'BASTIÓN CONQUISTADO' : 'HAS CAÍDO EN LAS RUINAS', W / 2, H / 2 - 14);
-        ctx.fillStyle = '#d6cab8';
-        ctx.font = '16px system-ui, sans-serif';
-        ctx.fillText(
-          state.status === 'victory'
-            ? '¡Maestro de la Luz (Armadura Niv. 3)! Pulsa R o Espacio para volver al inicio'
-            : 'Pulsa R o Espacio para volver al inicio de todo',
-          W / 2,
-          H / 2 + 24
-        );
+        if (state.status === 'victory') {
+          const run = state.run || { time: 0, hitsTaken: 0, finalRank: { rank: 'A', color: '#f5d993', label: 'MAESTRO DE LA LUZ' } };
+          const rankInfo = run.finalRank || computeFinalRank(run);
+          const best = loadBestRecord();
+
+          ctx.fillStyle = '#f5d993';
+          ctx.font = 'bold 38px Georgia, serif';
+          ctx.fillText('BASTIÓN CONQUISTADO', W / 2, H / 2 - 92);
+
+          // Summary card
+          const cw = 430;
+          const ch = 152;
+          const cx = (W - cw) / 2;
+          const cy = H / 2 - 64;
+          ctx.fillStyle = 'rgba(18, 15, 13, 0.88)';
+          ctx.fillRect(cx, cy, cw, ch);
+          ctx.strokeStyle = 'rgba(225, 190, 118, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx, cy, cw, ch);
+
+          ctx.fillStyle = rankInfo.color;
+          ctx.font = 'italic bold 44px Georgia, serif';
+          ctx.fillText(`RANGO ${rankInfo.rank}`, W / 2, cy + 50);
+
+          ctx.fillStyle = '#d6cab8';
+          ctx.font = 'bold 12px system-ui, sans-serif';
+          ctx.fillText(rankInfo.label, W / 2, cy + 72);
+
+          ctx.fillStyle = '#f2e6cf';
+          ctx.font = 'bold 15px ui-monospace, SFMono-Regular, monospace';
+          ctx.fillText(`TIEMPO: ${formatRunTime(run.time)}   ·   GOLPES RECIBIDOS: ${run.hitsTaken}`, W / 2, cy + 106);
+
+          if (run.newRecord) {
+            ctx.fillStyle = '#ffd56b';
+            ctx.font = 'bold 13px system-ui, sans-serif';
+            ctx.fillText('★ ¡NUEVO RÉCORD PERSONAL GUARDADO!', W / 2, cy + 134);
+          } else if (best) {
+            ctx.fillStyle = '#b5a690';
+            ctx.font = '12px ui-monospace, SFMono-Regular, monospace';
+            ctx.fillText(`RÉCORD PERSONAL: ${formatRunTime(best.bestTime)} (RANGO ${best.bestRank})`, W / 2, cy + 134);
+          }
+
+          ctx.fillStyle = '#d6cab8';
+          ctx.font = '15px system-ui, sans-serif';
+          ctx.fillText('Pulsa R, Espacio o toca para volver al inicio', W / 2, cy + ch + 34);
+        } else {
+          ctx.fillStyle = '#e8532c';
+          ctx.font = 'bold 38px Georgia, serif';
+          ctx.fillText('HAS CAÍDO EN LAS RUINAS', W / 2, H / 2 - 14);
+          ctx.fillStyle = '#d6cab8';
+          ctx.font = '16px system-ui, sans-serif';
+          ctx.fillText(
+            `Tiempo sobrevivido: ${formatRunTime(state.run ? state.run.time : 0)}  ·  Pulsa R o Espacio para reiniciar`,
+            W / 2,
+            H / 2 + 24
+          );
+        }
         ctx.globalAlpha = 1;
       }
     }
