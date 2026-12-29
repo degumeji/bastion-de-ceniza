@@ -17,3 +17,6 @@ node_modules/
 *.ogg
 *.bak.*
 concept_art.jpg
+
+# Phase 2 Godot 4 commercial project (separate repo/folder)
+bastion-godot/
